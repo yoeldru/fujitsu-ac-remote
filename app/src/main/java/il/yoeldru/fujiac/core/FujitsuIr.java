@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-11-05 10:30 - קוד שלט A-D
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - פקודת תצוגה
 // מקודד קודי IR של מזגני פוג'יטסו (שלטים AR-RAH2E / AR-REB1E / AR-RY4 / AR-REW4E)
 // והמרתם לפורמט החבילה של Broadlink. מבוסס על תיעוד הפרוטוקול של IRremoteESP8266.
 package il.yoeldru.fujiac.core;
@@ -25,6 +25,8 @@ public final class FujitsuIr {
     public static final int CMD_TOGGLE_SWING_VERT = 0x6D;
     public static final int CMD_STEP_HORIZ = 0x79;         // הזזת התריס האופקי צעד אחד (ימינה/שמאלה)
     public static final int CMD_TOGGLE_SWING_HORIZ = 0x7A;
+    /** פקודה פנימית (לא קוד פוג'יטסו): הדלקה/כיבוי של תצוגת המזגן. ב-IR נשלח קוד שנלמד מהשלט המקורי. */
+    public static final int CMD_DISPLAY = 0x1000;
 
     // דגמי שלט
     public static final int MODEL_ARRAH2E = 0;  // ברירת מחדל - רוב דגמי ASYG/ASYA

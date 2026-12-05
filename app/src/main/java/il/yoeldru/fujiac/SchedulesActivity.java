@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-11-08 00:35 - תזמון אחד עם הדלקה ו/או כיבוי
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - שם לתזמון
 // מסך תזמונים: הדלקה/כיבוי בשעה קבועה בימים נבחרים, וטיימר כיבוי מהיר.
 package il.yoeldru.fujiac;
 
@@ -187,6 +187,15 @@ public class SchedulesActivity extends Activity {
         v.setPadding(p, p / 2, p, 0);
         v.setLayoutDirection(LinearLayout.LAYOUT_DIRECTION_RTL);
 
+        // שם התזמון (לא חובה)
+        android.widget.EditText nameEt = new android.widget.EditText(this);
+        nameEt.setHint("שם התזמון (לא חובה), למשל: לילה בחדר הורים");
+        nameEt.setText(s.optString("name", ""));
+        nameEt.setTextColor(Ui.TEXT);
+        nameEt.setHintTextColor(Ui.MUTED);
+        v.addView(nameEt);
+        Ui.spacer(v, 8);
+
         // בחירת יעד: מזגן בודד או קבוצה
         java.util.List<AcConfig> all = store.acs();
         org.json.JSONArray groups = store.groups();
@@ -331,6 +340,7 @@ public class SchedulesActivity extends Activity {
                         s.put("swing", swing[0]);
                         s.put("enabled", true);
                         s.put("acId", acId[0]);
+                        s.put("name", nameEt.getText().toString().trim());
                         s.put("groupId", groupId[0]);
                     } catch (Exception ignored) {}
                     save(s);

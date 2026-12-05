@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-11-08 00:35 - תזמון אחד עם שעת הדלקה ו/או שעת כיבוי
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - שם לתזמון
 // ניהול תזמונים: חישוב המועד הבא וקביעת התראה מדויקת (AlarmManager) לכל חלק (הדלקה / כיבוי).
 package il.yoeldru.fujiac;
 
@@ -133,6 +133,7 @@ public final class Scheduler {
             if (sb.length() > 0) sb.append("\n");
             sb.append("🔴 ").append(time(s, OFF)).append(" כיבוי");
         }
-        return (acName == null ? "" : acName + " · ") + when + "\n" + sb;
+        String name = s.optString("name", "").trim();
+        return (name.isEmpty() ? "" : "🏷️ " + name + "\n") + (acName == null ? "" : acName + " · ") + when + "\n" + sb;
     }
 }

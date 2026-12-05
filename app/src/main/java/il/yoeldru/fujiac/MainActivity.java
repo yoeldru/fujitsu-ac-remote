@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-11-10 19:39 - כפתורי הדלקה וכיבוי קבועים, כיבוי מהיר בלחיצה ארוכה
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - כפתור תצוגה (Wi-Fi ישיר, IR בלימוד)
 // המסך הראשי: הדלקה/כיבוי, טמפרטורה, מצב, מאוורר, תריסים, מועדפים.
 package il.yoeldru.fujiac;
 
@@ -191,6 +191,15 @@ public class MainActivity extends Activity {
         Ui.addWeighted(exRow, eco, 4);
         Ui.addWeighted(exRow, pow, 4);
         extra.addView(exRow);
+        Ui.spacer(extra, 8);
+        // תצוגת המזגן (המסך/הנוריות) - כדי שלא יפריע לישון
+        Button disp = Ui.soft(this, "💡 הדלק / כבה תצוגה במזגן");
+        disp.setOnClickListener(v -> toggleDisplay());
+        disp.setOnLongClickListener(v -> {
+            if (targets.size() == 1 && !targets.get(0).isWifi()) learnDisplay(targets.get(0));
+            return true;
+        });
+        extra.addView(disp, new LinearLayout.LayoutParams(-1, -2));
         col.addView(extra);
 
         // מועדפים
@@ -465,6 +474,60 @@ public class MainActivity extends Activity {
         List<AcConfig> ts = new ArrayList<>(targets);
         Multi m = new Multi(ts.size(), "✓ " + okMsg + (ts.size() > 1 ? " (" + ts.size() + " מזגנים)" : ""));
         for (AcConfig t : ts) Remote.command(t, cmd, err -> m.done(t, err));
+    }
+
+    /** הדלקה/כיבוי של תצוגת המזגן. במזגן Wi-Fi - ישירות; במזגן IR - בקוד שנלמד מהשלט המקורי. */
+    private void toggleDisplay() {
+        List<AcConfig> ts = new ArrayList<>();
+        for (AcConfig t : targets) { AcConfig f = store.ac(t.id); if (f != null) ts.add(f); }
+        List<AcConfig> missing = new ArrayList<>();
+        for (AcConfig t : ts) if (!t.isWifi() && (t.displayCode == null || t.displayCode.isEmpty())) missing.add(t);
+        if (!missing.isEmpty()) {
+            AcConfig first = missing.get(0);
+            new AlertDialog.Builder(this).setTitle("💡 כפתור התצוגה של " + first.name)
+                    .setMessage("למזגן הזה אין פקודת תצוגה מובנית, אז לומדים אותה פעם אחת מהשלט המקורי:\n"
+                            + "לחץ \"למד עכשיו\", כוון את השלט המקורי אל השלט החכם ולחץ בו על כפתור התצוגה "
+                            + "(Display / Light / 💡).")
+                    .setPositiveButton("למד עכשיו", (d, w) -> learnDisplay(first))
+                    .setNegativeButton("ביטול", null).show();
+            return;
+        }
+        status("שולח…");
+        Multi m = new Multi(ts.size(), "✓ התצוגה הוחלפה" + (ts.size() > 1 ? " (" + ts.size() + " מזגנים)" : ""));
+        for (AcConfig t : ts) Remote.command(t, FujitsuIr.CMD_DISPLAY, err -> m.done(t, err));
+    }
+
+    /** לימוד כפתור התצוגה מהשלט המקורי דרך ה-RM4 של המזגן (לחיצה ארוכה על הכפתור = לימוד מחדש). */
+    private void learnDisplay(AcConfig ac) {
+        status("🔴 כוון את השלט המקורי אל השלט החכם ולחץ על כפתור התצוגה (30 שניות)…");
+        final int acId = ac.id;
+        Remote.NET.execute(() -> {
+            byte[] code = null;
+            String err = null;
+            try {
+                il.yoeldru.fujiac.core.BroadlinkDevice d = Remote.device(ac);
+                if (d == null) throw new Exception("ל" + ac.name + " לא הוגדר שלט חכם");
+                d.enterLearning();
+                long end = System.currentTimeMillis() + 30000;
+                while (code == null && System.currentTimeMillis() < end) {
+                    Thread.sleep(1000);
+                    code = d.checkLearned();
+                }
+                if (code == null) err = "לא נקלט קוד – נסה שוב, קרוב יותר לשלט החכם";
+            } catch (Exception e) {
+                err = e.getMessage();
+            }
+            final byte[] fc = code;
+            final String fe = err;
+            h.post(() -> {
+                if (fc == null) { status("✗ " + fe); return; }
+                AcConfig a = store.ac(acId);
+                if (a == null) return;
+                a.displayCode = il.yoeldru.fujiac.core.FujitsuIr.hex(fc);
+                store.saveAc(a);
+                status("✓ כפתור התצוגה של " + a.name + " נלמד. מעכשיו \"💡\" שולט בתצוגה.");
+            });
+        });
     }
 
     /** מאחד את תוצאות השליחה לכמה מזגנים לשורת סטטוס אחת. */

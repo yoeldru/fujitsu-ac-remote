@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 10:30 (שעון ישראל) · עודכן: 2026-11-05 23:09 - סוג מזגן: IR או Wi-Fi
+// נכתב: 2026-11-05 10:30 (שעון ישראל) · עודכן: 2026-12-05 18:03 - קוד תצוגה נלמד
 // הגדרות של מזגן אחד: שם, השלט החכם (RM4) שלו, דגם שלט, קוד שלט (A-D) והמצב האחרון.
 package il.yoeldru.fujiac;
 
@@ -16,6 +16,8 @@ public class AcConfig {
     public String mac = "";
     public int devtype = 0x51DA;
     public String devName = "";
+    /** קוד IR (פורמט Broadlink, hex) של כפתור התצוגה בשלט המקורי - נלמד פעם אחת. */
+    public String displayCode = "";
     public int model = FujitsuIr.MODEL_ARRAH2E;
     public boolean alwaysPower = false;
     /** קוד השלט של פוג'יטסו: 0=A (ברירת מחדל), 1=B, 2=C, 3=D. */
@@ -47,7 +49,7 @@ public class AcConfig {
         try {
             o.put("id", id); o.put("kind", kind); o.put("name", name); o.put("host", host); o.put("mac", mac);
             o.put("devtype", devtype); o.put("devName", devName); o.put("model", model);
-            o.put("alwaysPower", alwaysPower); o.put("remoteId", remoteId);
+            o.put("alwaysPower", alwaysPower); o.put("remoteId", remoteId); o.put("displayCode", displayCode);
             o.put("state", state.toJson());
         } catch (Exception ignored) {}
         return o;
@@ -66,6 +68,7 @@ public class AcConfig {
         a.model = o.optInt("model", FujitsuIr.MODEL_ARRAH2E);
         a.alwaysPower = o.optBoolean("alwaysPower", false);
         a.remoteId = o.optInt("remoteId", 0);
+        a.displayCode = o.optString("displayCode", "");
         a.state = AcState.fromJson(o.optJSONObject("state"));
         return a;
     }

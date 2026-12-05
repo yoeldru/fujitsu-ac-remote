@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-11-05 23:09 - מזגני IR (RM4) ומזגני Wi-Fi (טורנדו/AUX)
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - כפתור תצוגה
 // שכבת השליחה: מצב/פקודה → קוד IR דרך ה-RM4, או פקודה ישירה למזגן Wi-Fi. הכל ברקע.
 package il.yoeldru.fujiac;
 
@@ -24,6 +24,8 @@ public final class Remote {
     private static final Map<String, BroadlinkDevice> CACHE = new HashMap<>();
     /** המצב האחרון שנקרא ממזגני Wi-Fi (שומר ביטים שהאפליקציה לא מנהלת). */
     private static final Map<Integer, AuxAc.Status> AUX_LAST = new HashMap<>();
+
+    public static final String NO_DISPLAY_CODE = "עדיין לא נלמד כפתור התצוגה";
 
     public interface Callback { void done(String error); }
     public interface StatusCallback { void done(AuxAc.Status status, String error); }
@@ -113,6 +115,11 @@ public final class Remote {
 
     /** פקודה קצרה: הזזת תריס, אקונומי, עוצמתי. מחזיר הודעת שגיאה אם לא נתמך. */
     public static void commandBlocking(AcConfig ac, int cmd) throws IOException {
+        if (cmd == FujitsuIr.CMD_DISPLAY && !ac.isWifi()) {
+            if (ac.displayCode == null || ac.displayCode.isEmpty()) throw new IOException(NO_DISPLAY_CODE);
+            sendBlocking(ac, FujitsuIr.unhex(ac.displayCode));
+            return;
+        }
         if (!ac.isWifi()) { sendBlocking(ac, irForShort(ac, cmd)); return; }
         BroadlinkDevice d = device(ac);
         if (d == null) throw new IOException(ac.name + " לא מחובר – היכנס להגדרות");
@@ -128,6 +135,9 @@ public final class Remote {
             case FujitsuIr.CMD_POWERFUL:
                 a.turbo = a.turbo == 1 ? 0 : 1;
                 if (a.turbo == 1) a.mute = 0;
+                break;
+            case FujitsuIr.CMD_DISPLAY:
+                a.display = a.display == 1 ? 0 : 1;   // תצוגת המזגן
                 break;
             case FujitsuIr.CMD_ECONO:
                 a.sleep = a.sleep == 1 ? 0 : 1;   // במזגני AUX - מצב שינה/חיסכון
