@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - שם לתזמון
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:12 - כותרת בולטת לשם התזמון
 // מסך תזמונים: הדלקה/כיבוי בשעה קבועה בימים נבחרים, וטיימר כיבוי מהיר.
 package il.yoeldru.fujiac;
 
@@ -131,8 +131,19 @@ public class SchedulesActivity extends Activity {
             JSONObject s = a.optJSONObject(i);
             LinearLayout card = Ui.card(this);
             LinearLayout r = Ui.row(this);
-            TextView t = Ui.text(this, Scheduler.describe(s, store.acs().size() > 1 ? targetName(s) : null), 16, s.optBoolean("enabled", true) ? Ui.TEXT : Ui.MUTED, false);
-            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
+            boolean en = s.optBoolean("enabled", true);
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            String nm = s.optString("name", "").trim();
+            if (!nm.isEmpty()) {
+                // כותרת בולטת: מודגשת, גדולה ובצבע הדגשה
+                TextView title = Ui.text(this, "🏷️ " + nm, 20, en ? Ui.ACCENT : Ui.MUTED, true);
+                title.setPadding(0, 0, 0, Ui.dp(this, 4));
+                texts.addView(title);
+            }
+            TextView t = Ui.text(this, Scheduler.describe(s, store.acs().size() > 1 ? targetName(s) : null), 15, en ? Ui.TEXT : Ui.MUTED, false);
+            texts.addView(t);
+            r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
             Switch sw = new Switch(this);
             sw.setChecked(s.optBoolean("enabled", true));
             sw.setOnCheckedChangeListener((v, on) -> {
