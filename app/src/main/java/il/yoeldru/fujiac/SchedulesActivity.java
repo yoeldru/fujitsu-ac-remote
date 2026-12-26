@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-26 18:20 - קבוצות תזמונים + תזכורת לפני שבת וחג
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-26 18:40 - כיווץ קבוצות + הזזת תזמונים למעלה/למטה
 // מסך תזמונים: הדלקה/כיבוי בשעה קבועה בימים נבחרים, קבוצות תזמונים, תזכורת שבת/חג וטיימר כיבוי מהיר.
 package il.yoeldru.fujiac;
 
@@ -137,25 +137,23 @@ public class SchedulesActivity extends Activity {
         for (String g : groups) {
             java.util.List<JSONObject> members = new java.util.ArrayList<>();
             for (int i = 0; i < a.length(); i++) if (SchedGroups.of(a.optJSONObject(i)).equals(g)) members.add(a.optJSONObject(i));
-            list.addView(groupHeader(g, members));
-            for (JSONObject s : members) list.addView(scheduleCard(s, true));
+            boolean collapsed = isCollapsed(g);
+            list.addView(groupHeader(g, members, collapsed));
+            if (!collapsed)
+                for (int k = 0; k < members.size(); k++)
+                    list.addView(scheduleCard(members.get(k), true, k > 0, k < members.size() - 1));
             Ui.spacer(list, 10);
         }
-        boolean header = false;
-        for (int i = 0; i < a.length(); i++) {
-            JSONObject s = a.optJSONObject(i);
-            if (!SchedGroups.of(s).isEmpty()) continue;
-            if (!groups.isEmpty() && !header) {
-                list.addView(Ui.text(this, "ללא קבוצה", 14, Ui.MUTED, true));
-                header = true;
-            }
-            list.addView(scheduleCard(s, false));
-        }
-        list.addView(Ui.text(this, "לחיצה לעריכה · לחיצה ארוכה למחיקה · לחיצה ארוכה על כותרת קבוצה לשינוי שם / פירוק", 12, Ui.MUTED, false));
+        java.util.List<JSONObject> loose = new java.util.ArrayList<>();
+        for (int i = 0; i < a.length(); i++) if (SchedGroups.of(a.optJSONObject(i)).isEmpty()) loose.add(a.optJSONObject(i));
+        if (!groups.isEmpty() && !loose.isEmpty()) list.addView(Ui.text(this, "ללא קבוצה", 14, Ui.MUTED, true));
+        for (int k = 0; k < loose.size(); k++)
+            list.addView(scheduleCard(loose.get(k), false, k > 0, k < loose.size() - 1));
+        list.addView(Ui.text(this, "לחיצה לעריכה · לחיצה ארוכה למחיקה · ▲▼ להזזה · לחיצה על כותרת קבוצה מכווצת / פותחת אותה, לחיצה ארוכה עליה לשינוי שם, הזזה ופירוק", 12, Ui.MUTED, false));
     }
 
     /** כותרת קבוצה: שם, כמה פעילים, ומתג שמפעיל / מבטל את כל התזמונים בקבוצה בבת אחת. */
-    private android.view.View groupHeader(String g, java.util.List<JSONObject> members) {
+    private android.view.View groupHeader(String g, java.util.List<JSONObject> members, boolean collapsed) {
         int active = 0;
         for (JSONObject s : members) if (s.optBoolean("enabled", true)) active++;
         boolean anyOn = active > 0;
@@ -168,7 +166,7 @@ public class SchedulesActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         int fg = anyOn ? 0xFFFFFFFF : Ui.ACCENT;
-        texts.addView(Ui.text(this, "📁 " + g, 20, fg, true));
+        texts.addView(Ui.text(this, (collapsed ? "◀ 📁 " : "▼ 📂 ") + g, 20, fg, true));
         texts.addView(Ui.text(this, active + " מתוך " + members.size() + " פעילים" + (anyOn ? "" : " · הקבוצה מבוטלת"), 13, fg, false));
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch sw = new Switch(this);
@@ -181,6 +179,7 @@ public class SchedulesActivity extends Activity {
         });
         r.addView(sw);
         box.addView(r);
+        box.setOnClickListener(v -> { setCollapsed(g, !isCollapsed(g)); render(); });
         box.setOnLongClickListener(v -> { groupMenu(g); return true; });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(this, 6);
@@ -190,8 +189,11 @@ public class SchedulesActivity extends Activity {
 
     private void groupMenu(String g) {
         new AlertDialog.Builder(this).setTitle("קבוצה \"" + g + "\"")
-                .setItems(new String[]{"✏️ שינוי שם", "📂 פירוק הקבוצה (התזמונים נשארים)", "🗑️ מחיקת הקבוצה עם כל התזמונים"}, (d, w) -> {
-                    if (w == 0) {
+                .setItems(new String[]{"✏️ שינוי שם", "📂 פירוק הקבוצה (התזמונים נשארים)", "🗑️ מחיקת הקבוצה עם כל התזמונים",
+                        "⬆️ הזזת הקבוצה למעלה", "⬇️ הזזת הקבוצה למטה"}, (d, w) -> {
+                    if (w == 3 || w == 4) {
+                        moveGroup(g, w == 3 ? -1 : 1);
+                    } else if (w == 0) {
                         android.widget.EditText et = new android.widget.EditText(this);
                         et.setText(g);
                         new AlertDialog.Builder(this).setTitle("שם חדש לקבוצה").setView(et)
@@ -219,7 +221,7 @@ public class SchedulesActivity extends Activity {
                 }).show();
     }
 
-    private android.view.View scheduleCard(JSONObject s, boolean inGroup) {
+    private android.view.View scheduleCard(JSONObject s, boolean inGroup, boolean canUp, boolean canDown) {
         LinearLayout card = Ui.card(this);
         if (inGroup) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -248,6 +250,26 @@ public class SchedulesActivity extends Activity {
             save(s);
         });
         r.addView(sw);
+        // חיצים להזזה למעלה / למטה בתוך אותה קבוצה
+        LinearLayout arrows = new LinearLayout(this);
+        arrows.setOrientation(LinearLayout.VERTICAL);
+        Button up = Ui.soft(this, "▲"), down = Ui.soft(this, "▼");
+        for (Button b2 : new Button[]{up, down}) {
+            b2.setTextSize(14);
+            b2.setPadding(0, 0, 0, 0);
+            b2.setMinWidth(0); b2.setMinimumWidth(0);
+            b2.setMinHeight(0); b2.setMinimumHeight(0);
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 34));
+            al.topMargin = Ui.dp(this, 2);
+            arrows.addView(b2, al);
+        }
+        up.setVisibility(canUp ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+        down.setVisibility(canDown ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
+        up.setOnClickListener(v -> moveSchedule(s.optInt("id"), -1));
+        down.setOnClickListener(v -> moveSchedule(s.optInt("id"), 1));
+        LinearLayout.LayoutParams arl = new LinearLayout.LayoutParams(-2, -2);
+        arl.setMarginStart(Ui.dp(this, 6));
+        r.addView(arrows, arl);
         card.addView(r);
         card.setOnClickListener(v -> { if (!s.optBoolean("timer")) editDialog(s); });
         card.setOnLongClickListener(v -> {
@@ -257,6 +279,54 @@ public class SchedulesActivity extends Activity {
             return true;
         });
         return card;
+    }
+
+    // ===== סדר וכיווץ =====
+    private boolean isCollapsed(String g) {
+        JSONArray a = store.list("sched_collapsed");
+        for (int i = 0; i < a.length(); i++) if (a.optString(i).equals(g)) return true;
+        return false;
+    }
+
+    private void setCollapsed(String g, boolean c) {
+        JSONArray a = store.list("sched_collapsed"), out = new JSONArray();
+        for (int i = 0; i < a.length(); i++) if (!a.optString(i).equals(g)) out.put(a.optString(i));
+        if (c) out.put(g);
+        store.saveList("sched_collapsed", out);
+    }
+
+    /** מזיז תזמון צעד אחד למעלה (-1) או למטה (+1) בתוך הקבוצה שלו (או בתוך "ללא קבוצה"). */
+    private void moveSchedule(int id, int dir) {
+        JSONArray a = store.list(Store.SCHEDULES);
+        int from = -1;
+        for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i).optInt("id") == id) from = i;
+        if (from < 0) return;
+        String g = SchedGroups.of(a.optJSONObject(from));
+        int to = from + dir;
+        while (to >= 0 && to < a.length() && !SchedGroups.of(a.optJSONObject(to)).equals(g)) to += dir;
+        if (to < 0 || to >= a.length()) return;
+        try {
+            JSONObject tmp = a.optJSONObject(from);
+            a.put(from, a.optJSONObject(to));
+            a.put(to, tmp);
+        } catch (Exception ignored) {}
+        store.saveList(Store.SCHEDULES, a);
+        render();
+    }
+
+    /** מזיז קבוצה שלמה למעלה / למטה בין הקבוצות. */
+    private void moveGroup(String g, int dir) {
+        java.util.List<String> order = SchedGroups.names(this);
+        int i = order.indexOf(g), j = i + dir;
+        if (i < 0 || j < 0 || j >= order.size()) return;
+        order.set(i, order.get(j));
+        order.set(j, g);
+        JSONArray a = store.list(Store.SCHEDULES), out = new JSONArray();
+        for (String name : order)
+            for (int k = 0; k < a.length(); k++) if (SchedGroups.of(a.optJSONObject(k)).equals(name)) out.put(a.optJSONObject(k));
+        for (int k = 0; k < a.length(); k++) if (SchedGroups.of(a.optJSONObject(k)).isEmpty()) out.put(a.optJSONObject(k));
+        store.saveList(Store.SCHEDULES, out);
+        render();
     }
 
     // ===== תזכורת לפני שבת וחג =====
