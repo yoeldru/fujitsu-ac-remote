@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-11-05 22:46 - כמה מזגנים, קבוצות, יצוא/יבוא הגדרות
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-26 18:20 - יצוא/יבוא גם של תזכורת שבת וחג
 // שמירת הגדרות ונתונים מקומית בטלפון (SharedPreferences + JSON).
 package il.yoeldru.fujiac;
 
@@ -165,7 +165,10 @@ public class Store {
             o.put("groups", list(GROUPS));
             o.put("favorites", list(FAVORITES));
             o.put("learned", list(LEARNED));
-            if (withSchedules) o.put("schedules", list(SCHEDULES));
+            if (withSchedules) {
+                o.put("schedules", list(SCHEDULES));
+                o.put("holy", new JSONObject(p.getString("holy", "{}")));  // תזכורת שבת וחג
+            }
             o.put("next_id", p.getInt("next_id", 1));
         } catch (Exception ignored) {}
         return o;
@@ -213,6 +216,8 @@ public class Store {
             JSONArray a = o.optJSONArray(k);
             if (a != null) e.putString(k, a.toString());
         }
+        JSONObject holy = o.optJSONObject("holy");
+        if (holy != null) e.putString("holy", holy.toString());
         e.putInt("next_id", Math.max(p.getInt("next_id", 1), o.optInt("next_id", 1)) + 1);
         e.putInt("current_group", 0);
         if (acs != null && acs.length() > 0) e.putInt("current_ac", acs.optJSONObject(0).optInt("id"));

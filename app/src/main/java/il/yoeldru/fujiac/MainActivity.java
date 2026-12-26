@@ -55,6 +55,11 @@ public class MainActivity extends Activity {
         load();
         build();
         if (!ac.hasDevice()) startActivity(new Intent(this, SettingsActivity.class));
+        // תזכורת לפני שבת וחג: רענון לוח Hebcal ברקע + הרשאת התראות (אנדרואיד 13+)
+        HolyReminder.refreshAsync(this, false);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && HolyReminder.load(this).enabled
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 77);
     }
 
     @Override

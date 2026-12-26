@@ -1,5 +1,5 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:12 - כותרת בולטת לשם התזמון
-// מסך תזמונים: הדלקה/כיבוי בשעה קבועה בימים נבחרים, וטיימר כיבוי מהיר.
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-26 18:20 - קבוצות תזמונים + תזכורת לפני שבת וחג
+// מסך תזמונים: הדלקה/כיבוי בשעה קבועה בימים נבחרים, קבוצות תזמונים, תזכורת שבת/חג וטיימר כיבוי מהיר.
 package il.yoeldru.fujiac;
 
 import android.app.Activity;
@@ -24,7 +24,7 @@ import java.util.Calendar;
 
 public class SchedulesActivity extends Activity {
     private Store store;
-    private LinearLayout list;
+    private LinearLayout list, holyCard;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -51,6 +51,10 @@ public class SchedulesActivity extends Activity {
         }
         timer.addView(tr);
         col.addView(timer);
+
+        holyCard = Ui.card(this);
+        col.addView(holyCard);
+        renderHoly();
 
         Button add = Ui.primary(this, "＋ תזמון חדש");
         add.setOnClickListener(v -> editDialog());
@@ -118,6 +122,7 @@ public class SchedulesActivity extends Activity {
         store.saveList(Store.SCHEDULES, a);
         Scheduler.apply(this, s);
         render();
+        renderHoly();
     }
 
     private void render() {
@@ -127,41 +132,326 @@ public class SchedulesActivity extends Activity {
             list.addView(Ui.text(this, "אין תזמונים עדיין.", 14, Ui.MUTED, false));
             return;
         }
+        // קודם הקבוצות (כל אחת עם כותרת ומתג לכל הקבוצה), ואחריהן תזמונים בלי קבוצה
+        java.util.List<String> groups = SchedGroups.names(this);
+        for (String g : groups) {
+            java.util.List<JSONObject> members = new java.util.ArrayList<>();
+            for (int i = 0; i < a.length(); i++) if (SchedGroups.of(a.optJSONObject(i)).equals(g)) members.add(a.optJSONObject(i));
+            list.addView(groupHeader(g, members));
+            for (JSONObject s : members) list.addView(scheduleCard(s, true));
+            Ui.spacer(list, 10);
+        }
+        boolean header = false;
         for (int i = 0; i < a.length(); i++) {
             JSONObject s = a.optJSONObject(i);
-            LinearLayout card = Ui.card(this);
-            LinearLayout r = Ui.row(this);
-            boolean en = s.optBoolean("enabled", true);
-            LinearLayout texts = new LinearLayout(this);
-            texts.setOrientation(LinearLayout.VERTICAL);
-            String nm = s.optString("name", "").trim();
-            if (!nm.isEmpty()) {
-                // כותרת בולטת: מודגשת, גדולה ובצבע הדגשה
-                TextView title = Ui.text(this, "🏷️ " + nm, 20, en ? Ui.ACCENT : Ui.MUTED, true);
-                title.setPadding(0, 0, 0, Ui.dp(this, 4));
-                texts.addView(title);
+            if (!SchedGroups.of(s).isEmpty()) continue;
+            if (!groups.isEmpty() && !header) {
+                list.addView(Ui.text(this, "ללא קבוצה", 14, Ui.MUTED, true));
+                header = true;
             }
-            TextView t = Ui.text(this, Scheduler.describe(s, store.acs().size() > 1 ? targetName(s) : null), 15, en ? Ui.TEXT : Ui.MUTED, false);
-            texts.addView(t);
-            r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
-            Switch sw = new Switch(this);
-            sw.setChecked(s.optBoolean("enabled", true));
-            sw.setOnCheckedChangeListener((v, on) -> {
-                try { s.put("enabled", on); s.remove("done_on"); s.remove("done_off"); } catch (Exception ignored) {}
-                save(s);
-            });
-            r.addView(sw);
-            card.addView(r);
-            card.setOnClickListener(v -> { if (!s.optBoolean("timer")) editDialog(s); });
-            card.setOnLongClickListener(v -> {
-                new AlertDialog.Builder(this).setTitle("למחוק את התזמון?")
-                        .setPositiveButton("מחק", (d, w) -> delete(s.optInt("id")))
-                        .setNegativeButton("ביטול", null).show();
-                return true;
-            });
-            list.addView(card);
+            list.addView(scheduleCard(s, false));
         }
-        list.addView(Ui.text(this, "לחיצה לעריכה · לחיצה ארוכה למחיקה", 12, Ui.MUTED, false));
+        list.addView(Ui.text(this, "לחיצה לעריכה · לחיצה ארוכה למחיקה · לחיצה ארוכה על כותרת קבוצה לשינוי שם / פירוק", 12, Ui.MUTED, false));
+    }
+
+    /** כותרת קבוצה: שם, כמה פעילים, ומתג שמפעיל / מבטל את כל התזמונים בקבוצה בבת אחת. */
+    private android.view.View groupHeader(String g, java.util.List<JSONObject> members) {
+        int active = 0;
+        for (JSONObject s : members) if (s.optBoolean("enabled", true)) active++;
+        boolean anyOn = active > 0;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 12);
+        box.setPadding(p, p, p, p);
+        box.setBackground(Ui.round(anyOn ? Ui.ACCENT : Ui.ACCENT_SOFT, Ui.dp(this, 14)));
+        LinearLayout r = Ui.row(this);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        int fg = anyOn ? 0xFFFFFFFF : Ui.ACCENT;
+        texts.addView(Ui.text(this, "📁 " + g, 20, fg, true));
+        texts.addView(Ui.text(this, active + " מתוך " + members.size() + " פעילים" + (anyOn ? "" : " · הקבוצה מבוטלת"), 13, fg, false));
+        r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch sw = new Switch(this);
+        sw.setChecked(anyOn);
+        sw.setOnCheckedChangeListener((v, on) -> {
+            int n = SchedGroups.setEnabled(this, g, on);
+            Toast.makeText(this, (on ? "✅ הופעלו " : "⛔ בוטלו ") + n + " תזמונים בקבוצה \"" + g + "\"", Toast.LENGTH_SHORT).show();
+            render();
+            renderHoly();
+        });
+        r.addView(sw);
+        box.addView(r);
+        box.setOnLongClickListener(v -> { groupMenu(g); return true; });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 6);
+        box.setLayoutParams(lp);
+        return box;
+    }
+
+    private void groupMenu(String g) {
+        new AlertDialog.Builder(this).setTitle("קבוצה \"" + g + "\"")
+                .setItems(new String[]{"✏️ שינוי שם", "📂 פירוק הקבוצה (התזמונים נשארים)", "🗑️ מחיקת הקבוצה עם כל התזמונים"}, (d, w) -> {
+                    if (w == 0) {
+                        android.widget.EditText et = new android.widget.EditText(this);
+                        et.setText(g);
+                        new AlertDialog.Builder(this).setTitle("שם חדש לקבוצה").setView(et)
+                                .setPositiveButton("שמור", (d2, w2) -> {
+                                    String nn = et.getText().toString().trim();
+                                    if (!nn.isEmpty()) { SchedGroups.rename(this, g, nn); render(); renderHoly(); }
+                                }).setNegativeButton("ביטול", null).show();
+                    } else if (w == 1) {
+                        SchedGroups.rename(this, g, "");
+                        render(); renderHoly();
+                    } else {
+                        new AlertDialog.Builder(this).setTitle("למחוק את כל התזמונים בקבוצה \"" + g + "\"?")
+                                .setPositiveButton("מחק הכול", (d2, w2) -> {
+                                    JSONArray a = store.list(Store.SCHEDULES);
+                                    for (int i = a.length() - 1; i >= 0; i--) {
+                                        if (SchedGroups.of(a.optJSONObject(i)).equals(g)) {
+                                            Scheduler.cancel(this, a.optJSONObject(i).optInt("id"));
+                                            a.remove(i);
+                                        }
+                                    }
+                                    store.saveList(Store.SCHEDULES, a);
+                                    render(); renderHoly();
+                                }).setNegativeButton("ביטול", null).show();
+                    }
+                }).show();
+    }
+
+    private android.view.View scheduleCard(JSONObject s, boolean inGroup) {
+        LinearLayout card = Ui.card(this);
+        if (inGroup) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.setMarginStart(Ui.dp(this, 14));
+            lp.bottomMargin = Ui.dp(this, 8);
+            card.setLayoutParams(lp);
+        }
+        LinearLayout r = Ui.row(this);
+        boolean en = s.optBoolean("enabled", true);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        String nm = s.optString("name", "").trim();
+        if (!nm.isEmpty()) {
+            // כותרת בולטת: מודגשת, גדולה ובצבע הדגשה
+            TextView title = Ui.text(this, "🏷️ " + nm, 20, en ? Ui.ACCENT : Ui.MUTED, true);
+            title.setPadding(0, 0, 0, Ui.dp(this, 4));
+            texts.addView(title);
+        }
+        TextView t = Ui.text(this, Scheduler.describe(s, store.acs().size() > 1 ? targetName(s) : null), 15, en ? Ui.TEXT : Ui.MUTED, false);
+        texts.addView(t);
+        r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch sw = new Switch(this);
+        sw.setChecked(en);
+        sw.setOnCheckedChangeListener((v, on) -> {
+            try { s.put("enabled", on); s.remove("done_on"); s.remove("done_off"); } catch (Exception ignored) {}
+            save(s);
+        });
+        r.addView(sw);
+        card.addView(r);
+        card.setOnClickListener(v -> { if (!s.optBoolean("timer")) editDialog(s); });
+        card.setOnLongClickListener(v -> {
+            new AlertDialog.Builder(this).setTitle("למחוק את התזמון?")
+                    .setPositiveButton("מחק", (d, w) -> delete(s.optInt("id")))
+                    .setNegativeButton("ביטול", null).show();
+            return true;
+        });
+        return card;
+    }
+
+    // ===== תזכורת לפני שבת וחג =====
+    private void renderHoly() {
+        if (holyCard == null) return;
+        holyCard.removeAllViews();
+        HolyReminder.Cfg cfg = HolyReminder.load(this);
+        LinearLayout r = Ui.row(this);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.addView(Ui.text(this, "🕯️ תזכורת לפני שבת וחג", 17, Ui.TEXT, true));
+        String sub;
+        if (!cfg.enabled) sub = "כבויה";
+        else {
+            HolyReminder.Occ n = HolyReminder.next(this);
+            sub = n == null ? "אין מועד קרוב" : "הבאה: " + HolyReminder.whenText(n.when) + "\n" + n.title;
+        }
+        texts.addView(Ui.text(this, sub, 13, Ui.MUTED, false));
+        r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch sw = new Switch(this);
+        sw.setChecked(cfg.enabled);
+        sw.setOnCheckedChangeListener((v, on) -> {
+            HolyReminder.Cfg c2 = HolyReminder.load(this);
+            c2.enabled = on;
+            HolyReminder.save(this, c2);
+            if (on) askNotifPermission();
+            renderHoly();
+        });
+        r.addView(sw);
+        holyCard.addView(r);
+        holyCard.setOnClickListener(v -> holyDialog());
+        holyCard.addView(Ui.text(this, "לחיצה להגדרות: שעה, שבת / חג, תאריכים נוספים", 12, Ui.ACCENT, false));
+    }
+
+    private void askNotifPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 77);
+    }
+
+    private void holyDialog() {
+        HolyReminder.Cfg cfg = HolyReminder.load(this);
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 16);
+        v.setPadding(p, p / 2, p, 0);
+        v.setLayoutDirection(LinearLayout.LAYOUT_DIRECTION_RTL);
+
+        v.addView(Ui.text(this, "ביום שלפני שבת או יום טוב תקפוץ התראה – גם כשהאפליקציה סגורה. ימי החג נבדקים ב-Hebcal (לוח ארץ ישראל). חג שצמוד לשבת מקבל תזכורת אחת, ביום שלפני.", 13, Ui.MUTED, false));
+        Ui.spacer(v, 8);
+
+        android.widget.CheckBox en = cb("🔔 תזכורת פעילה", cfg.enabled);
+        android.widget.CheckBox sh = cb("🕯️ בערב שבת (יום שישי)", cfg.shabbat);
+        android.widget.CheckBox yt = cb("🍷 בערב יום טוב", cfg.yomtov);
+        v.addView(en); v.addView(sh); v.addView(yt);
+        Ui.spacer(v, 8);
+
+        final int[] tm = {cfg.hour, cfg.minute};
+        LinearLayout tr = Ui.row(this);
+        tr.addView(Ui.text(this, "שעת התזכורת", 16, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        Button tb = Ui.soft(this, fmt(tm));
+        tb.setTextSize(18);
+        tb.setOnClickListener(x -> pickTime(tm, tb));
+        tr.addView(tb);
+        v.addView(tr);
+        Ui.spacer(v, 10);
+
+        // קבוצת תזמונים להפעלה מתוך ההתראה
+        java.util.List<String> gs = SchedGroups.names(this);
+        final String[] grp = {cfg.schedGroup};
+        if (!gs.isEmpty()) {
+            v.addView(Ui.label(this, "כפתור בהתראה להפעלת קבוצת תזמונים"));
+            android.widget.RadioGroup rg = new android.widget.RadioGroup(this);
+            java.util.List<String> opts = new java.util.ArrayList<>();
+            opts.add("");
+            opts.addAll(gs);
+            int rid = 3000;
+            for (String g : opts) {
+                android.widget.RadioButton rb = new android.widget.RadioButton(this);
+                rb.setText(g.isEmpty() ? "בלי" : "📁 " + g);
+                rb.setTextSize(15);
+                rb.setTextColor(Ui.TEXT);
+                rb.setId(rid++);
+                rb.setOnClickListener(x -> grp[0] = g);
+                rg.addView(rb);
+                if (g.equals(grp[0]) || (g.isEmpty() && !gs.contains(grp[0]))) rb.setChecked(true);
+            }
+            v.addView(rg);
+        } else {
+            v.addView(Ui.text(this, "טיפ: אם תשים תזמונים בקבוצה (למשל \"שבת\"), תוכל להפעיל אותה ישר מההתראה.", 12.5f, Ui.MUTED, false));
+        }
+        Ui.spacer(v, 10);
+
+        // תאריכים נוספים
+        v.addView(Ui.label(this, "תאריכים נוספים"));
+        final JSONArray extra = cfg.extra;
+        LinearLayout exList = new LinearLayout(this);
+        exList.setOrientation(LinearLayout.VERTICAL);
+        v.addView(exList);
+        Runnable[] paint = new Runnable[1];
+        paint[0] = () -> {
+            exList.removeAllViews();
+            if (extra.length() == 0) exList.addView(Ui.text(this, "אין", 13, Ui.MUTED, false));
+            for (int i = 0; i < extra.length(); i++) {
+                JSONObject e = extra.optJSONObject(i);
+                final int idx = i;
+                LinearLayout row = Ui.row(this);
+                String lbl = e.optString("label", "").trim();
+                String[] ymd = e.optString("date").split("-");
+                String txt = (ymd.length == 3 ? Integer.parseInt(ymd[2]) + "/" + Integer.parseInt(ymd[1]) + "/" + ymd[0] : e.optString("date"))
+                        + String.format(" %02d:%02d", e.optInt("hour"), e.optInt("minute")) + (lbl.isEmpty() ? "" : " · " + lbl);
+                row.addView(Ui.text(this, "📅 " + txt, 15, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
+                Button del = Ui.soft(this, "✕");
+                del.setOnClickListener(x -> { extra.remove(idx); paint[0].run(); });
+                row.addView(del);
+                exList.addView(row);
+            }
+        };
+        paint[0].run();
+        Button addEx = Ui.soft(this, "＋ הוסף תאריך");
+        addEx.setOnClickListener(x -> {
+            Calendar now = Calendar.getInstance();
+            new android.app.DatePickerDialog(this, (dp, y, m, d) -> {
+                int[] t2 = {tm[0], tm[1]};
+                new android.app.TimePickerDialog(this, (tp, h, mi) -> {
+                    android.widget.EditText et = new android.widget.EditText(this);
+                    et.setHint("כותרת (לא חובה), למשל: אורחים בשבת");
+                    new AlertDialog.Builder(this).setTitle("כותרת לתזכורת").setView(et)
+                            .setPositiveButton("הוסף", (d3, w3) -> {
+                                try {
+                                    JSONObject e = new JSONObject();
+                                    e.put("date", String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m + 1, d));
+                                    e.put("hour", h); e.put("minute", mi);
+                                    e.put("label", et.getText().toString().trim());
+                                    extra.put(e);
+                                } catch (Exception ignored) {}
+                                paint[0].run();
+                            }).setNegativeButton("ביטול", null).show();
+                }, t2[0], t2[1], true).show();
+            }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show();
+        });
+        v.addView(addEx, new LinearLayout.LayoutParams(-1, -2));
+        Ui.spacer(v, 10);
+
+        Button test = Ui.soft(this, "🔔 שלח התראת בדיקה עכשיו");
+        test.setOnClickListener(x -> {
+            askNotifPermission();
+            HolyReminder.Occ n = HolyReminder.next(this);
+            HolyReminder.show(this, n != null ? n.title : "🕯️ בדיקת תזכורת", "בדיקה: כך תיראה התזכורת לפני שבת וחג.");
+        });
+        v.addView(test, new LinearLayout.LayoutParams(-1, -2));
+        Button refresh = Ui.soft(this, "🔄 רענן לוח חגים מ-Hebcal");
+        refresh.setOnClickListener(x -> {
+            Toast.makeText(this, "מוריד לוח חגים…", Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                boolean ok = HolyReminder.fetch(this);
+                HolyReminder.schedule(this);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, ok ? "✅ לוח החגים עודכן" : "לא הצלחתי להתחבר ל-Hebcal", Toast.LENGTH_LONG).show();
+                    renderHoly();
+                });
+            }).start();
+        });
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+        rl.topMargin = Ui.dp(this, 6);
+        v.addView(refresh, rl);
+        Ui.spacer(v, 12);
+
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(v);
+        new AlertDialog.Builder(this).setTitle("תזכורת לפני שבת וחג").setView(sv)
+                .setPositiveButton("שמור", (d, w) -> {
+                    HolyReminder.Cfg c2 = HolyReminder.load(this);
+                    c2.enabled = en.isChecked();
+                    c2.shabbat = sh.isChecked();
+                    c2.yomtov = yt.isChecked();
+                    c2.hour = tm[0]; c2.minute = tm[1];
+                    c2.schedGroup = grp[0] == null ? "" : grp[0];
+                    c2.extra = extra;
+                    HolyReminder.save(this, c2);
+                    if (c2.enabled) askNotifPermission();
+                    HolyReminder.refreshAsync(this, false);
+                    renderHoly();
+                    Toast.makeText(this, "נשמר", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("ביטול", null).show();
+    }
+
+    private android.widget.CheckBox cb(String text, boolean on) {
+        android.widget.CheckBox c = new android.widget.CheckBox(this);
+        c.setText(text);
+        c.setTextSize(16);
+        c.setTextColor(Ui.TEXT);
+        c.setChecked(on);
+        return c;
     }
 
     private void delete(int id) {
@@ -205,6 +495,42 @@ public class SchedulesActivity extends Activity {
         nameEt.setTextColor(Ui.TEXT);
         nameEt.setHintTextColor(Ui.MUTED);
         v.addView(nameEt);
+        Ui.spacer(v, 8);
+
+        // קבוצת תזמונים (לא חובה) – כדי להפעיל / לבטל כמה תזמונים יחד
+        v.addView(Ui.label(this, "קבוצת תזמונים (לא חובה)"));
+        android.widget.EditText grpEt = new android.widget.EditText(this);
+        grpEt.setHint("למשל: שבת, חורף, חופש");
+        grpEt.setText(SchedGroups.of(s));
+        grpEt.setTextColor(Ui.TEXT);
+        grpEt.setHintTextColor(Ui.MUTED);
+        v.addView(grpEt);
+        java.util.List<String> existingGroups = SchedGroups.names(this);
+        if (!existingGroups.isEmpty()) {
+            // כפתורי בחירה מהירה, 3 בשורה (בלי גלילה הצידה)
+            java.util.List<String> opts = new java.util.ArrayList<>(existingGroups);
+            opts.add("");
+            LinearLayout chips = null;
+            for (int i = 0; i < opts.size(); i++) {
+                if (i % 3 == 0) {
+                    chips = Ui.row(this);
+                    LinearLayout.LayoutParams rl2 = new LinearLayout.LayoutParams(-1, -2);
+                    rl2.topMargin = Ui.dp(this, 4);
+                    v.addView(chips, rl2);
+                }
+                final String g = opts.get(i);
+                Button chip = Ui.soft(this, g.isEmpty() ? "בלי קבוצה" : "📁 " + g);
+                chip.setTextSize(13);
+                chip.setSingleLine(true);
+                chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                chip.setOnClickListener(x -> grpEt.setText(g));
+                Ui.addWeighted(chips, chip, 3);
+            }
+            for (int k = opts.size() % 3; k != 0 && k < 3; k++) {  // ריפוד השורה האחרונה כדי שהכפתורים יהיו ברוחב שווה
+                android.view.View sp = new android.view.View(this);
+                Ui.addWeighted(chips, sp, 3);
+            }
+        }
         Ui.spacer(v, 8);
 
         // בחירת יעד: מזגן בודד או קבוצה
@@ -352,6 +678,7 @@ public class SchedulesActivity extends Activity {
                         s.put("enabled", true);
                         s.put("acId", acId[0]);
                         s.put("name", nameEt.getText().toString().trim());
+                        s.put("sgroup", grpEt.getText().toString().trim());
                         s.put("groupId", groupId[0]);
                     } catch (Exception ignored) {}
                     save(s);

@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:12 - שם התזמון מוצג ככותרת נפרדת
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-26 18:20 - גם קביעת תזכורת שבת וחג
 // ניהול תזמונים: חישוב המועד הבא וקביעת התראה מדויקת (AlarmManager) לכל חלק (הדלקה / כיבוי).
 package il.yoeldru.fujiac;
 
@@ -109,6 +109,7 @@ public final class Scheduler {
         JSONArray a = st.list(Store.SCHEDULES);
         for (int i = 0; i < a.length(); i++) apply(c, a.optJSONObject(i));
         st.saveList(Store.SCHEDULES, a);  // שומר את ההמרה מהפורמט הישן
+        HolyReminder.schedule(c);          // תזכורת לפני שבת וחג
     }
 
     public static String time(JSONObject s, String part) {
