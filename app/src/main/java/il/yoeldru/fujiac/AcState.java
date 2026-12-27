@@ -12,10 +12,12 @@ public class AcState {
     public int mode = FujitsuIr.MODE_COOL;
     public int fan = FujitsuIr.FAN_AUTO;
     public int swing = FujitsuIr.SWING_OFF;
+    /** תצוגת המזגן דולקת? (במזגן IR - לפי מה שנשלח; ב-Wi-Fi - המצב האמיתי) 2026-12-27 */
+    public boolean display = true;
 
     public AcState copy() {
         AcState s = new AcState();
-        s.power = power; s.temp = temp; s.mode = mode; s.fan = fan; s.swing = swing;
+        s.power = power; s.temp = temp; s.mode = mode; s.fan = fan; s.swing = swing; s.display = display;
         return s;
     }
 
@@ -23,7 +25,7 @@ public class AcState {
         JSONObject o = new JSONObject();
         try {
             o.put("power", power); o.put("temp", temp); o.put("mode", mode);
-            o.put("fan", fan); o.put("swing", swing);
+            o.put("fan", fan); o.put("swing", swing); o.put("display", display);
         } catch (Exception ignored) {}
         return o;
     }
@@ -36,6 +38,7 @@ public class AcState {
         s.mode = o.optInt("mode", FujitsuIr.MODE_COOL);
         s.fan = o.optInt("fan", FujitsuIr.FAN_AUTO);
         s.swing = o.optInt("swing", FujitsuIr.SWING_OFF);
+        s.display = o.optBoolean("display", true);
         return s;
     }
 

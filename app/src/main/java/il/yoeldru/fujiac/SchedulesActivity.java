@@ -62,6 +62,7 @@ public class SchedulesActivity extends Activity {
         list.setOrientation(LinearLayout.VERTICAL);
         col.addView(list);
         render();
+        Ui.fitAll(timer);
         checkExactPermission();
     }
 
@@ -147,6 +148,7 @@ public class SchedulesActivity extends Activity {
         for (int k = 0; k < loose.size(); k++)
             list.addView(scheduleCard(loose.get(k), false, k > 0, k < loose.size() - 1));
         Ui.spacer(list, 6);
+        Ui.fitAll(list);
         list.addView(Ui.text(this, "לחיצה – עריכה · לחיצה ארוכה – מחיקה\nקבוצה: לחיצה – כיווץ · לחיצה ארוכה – אפשרויות\nהתזמונים פועלים מהטלפון – הוא צריך להיות בבית ומחובר ל-Wi-Fi.", 11.5f, Ui.MUTED, false));
     }
 

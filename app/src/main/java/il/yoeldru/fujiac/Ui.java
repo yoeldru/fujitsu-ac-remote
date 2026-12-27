@@ -177,4 +177,13 @@ public final class Ui {
         b.setGravity(android.view.Gravity.CENTER);
         b.setAutoSizeTextTypeUniformWithConfiguration(9, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
     }
+
+    /** מפעיל "שתי שורות + כתב מתכווץ" על כל הכפתורים בתוך מסך (2026-12-27). */
+    static void fitAll(View v) {
+        if (v instanceof android.widget.Button) fitTwoLines((android.widget.Button) v);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) fitAll(g.getChildAt(i));
+        }
+    }
 }

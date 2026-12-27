@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     /** מזגנים בקבוצה שהיו כבויים - בשליחה הבאה יקבלו פקודת הדלקה. */
     private final Set<Integer> needOn = new HashSet<>();
     private AcState st;
-    private LinearLayout updateCard, moreBody;
+    private LinearLayout updateCard, moreBody, panelBox;
     private Button gear, pickerBtn;
     private TextView modeVal, fanVal, swingVal, moreArrow;
     private TextView updateText;
@@ -115,6 +115,11 @@ public class MainActivity extends Activity {
         // ===== כרטיס ראשי: טמפרטורה, מצב והפעלה =====
         LinearLayout main = Ui.card(this);
         main.setGravity(Gravity.CENTER_HORIZONTAL);
+        // הדמיית המזגן: מסך קטן עם כל הבחירות, כולל אם התצוגה דולקת (2026-12-27)
+        panelBox = new LinearLayout(this);
+        panelBox.setOrientation(LinearLayout.VERTICAL);
+        main.addView(panelBox, new LinearLayout.LayoutParams(-1, -2));
+        Ui.spacer(main, 6);
         LinearLayout tRow = Ui.row(this);
         tRow.setGravity(Gravity.CENTER);
         Button minus = Ui.soft(this, "−");
@@ -228,6 +233,7 @@ public class MainActivity extends Activity {
         col.addView(more);
         setMoreOpen(store.list("ui_more_open").length() > 0);
         Ui.spacer(col, 10);
+        Ui.fitAll(col);   // כל כפתור: שתי שורות וכתב קטן יותר אם צריך
 
         statusView = Ui.text(this, "", 13, Ui.MUTED, false);
         statusView.setGravity(Gravity.CENTER);
@@ -299,6 +305,73 @@ public class MainActivity extends Activity {
                 .setPositiveButton("＋ קבוצה חדשה", (d, w) -> GroupUi.edit(this, null, id -> afterGroupEdit(id)))
                 .setNegativeButton("סגור", null).create();
         dlg[0].show();
+    }
+
+    /** מצייר הדמיה של המזגן הנבחר (או של כל מזגן בקבוצה). */
+    private void renderPanels() {
+        panelBox.removeAllViews();
+        if (group != null) {
+            for (AcConfig t : targets) {
+                AcConfig f = store.ac(t.id);
+                if (f != null) panelBox.addView(panel(f.state, f.name, true), panelLp());
+            }
+        } else panelBox.addView(panel(st, null, false), panelLp());
+    }
+
+    private LinearLayout.LayoutParams panelLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 6);
+        return lp;
+    }
+
+    /** "יחידת מזגן" קטנה: מסך דיגיטלי (נכבה כשהתצוגה כבויה), מצב, מאוורר, נדנוד ותצוגה. */
+    private android.view.View panel(AcState s, String name, boolean small) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = Ui.round(Ui.BG, Ui.dp(this, 14));
+        bg.setStroke(Ui.dp(this, 1), Ui.LINE);
+        body.setBackground(bg);
+        int p = Ui.dp(this, small ? 8 : 12);
+        body.setPadding(p, p, p, Ui.dp(this, 6));
+        LinearLayout r = Ui.row(this);
+        // המסך הדיגיטלי
+        LinearLayout scr = new LinearLayout(this);
+        scr.setOrientation(LinearLayout.VERTICAL);
+        scr.setGravity(Gravity.CENTER);
+        scr.setBackground(Ui.round(0xFF101418, Ui.dp(this, 10)));
+        int sp = Ui.dp(this, 6);
+        scr.setPadding(sp, sp, sp, sp);
+        boolean lit = s.power && s.display;
+        int glow = s.mode == FujitsuIr.MODE_HEAT ? 0xFFFFB45C : 0xFF5CE1FF;
+        TextView big = Ui.text(this, !s.power ? "OFF" : lit ? s.temp + "°" : "· · ·", small ? 20 : 26, lit ? glow : 0xFF3A424A, true);
+        big.setGravity(Gravity.CENTER);
+        scr.addView(big);
+        if (lit) {
+            TextView ic = Ui.text(this, AcState.MODE_ICONS[s.mode], small ? 11 : 13, glow, false);
+            ic.setGravity(Gravity.CENTER);
+            scr.addView(ic);
+        }
+        r.addView(scr, new LinearLayout.LayoutParams(Ui.dp(this, small ? 78 : 96), -2));
+        // פרטים
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(Ui.dp(this, 10), 0, 0, 0);
+        if (name != null) info.addView(Ui.text(this, (s.power ? "🟢 " : "⚪ ") + name, 13.5f, Ui.TEXT, true));
+        float fs = small ? 12 : 13.5f;
+        info.addView(Ui.text(this, AcState.MODE_ICONS[s.mode] + " " + AcState.MODE_NAMES[s.mode] + "  ·  🌀 " + AcState.FAN_NAMES[s.fan], fs, Ui.TEXT, false));
+        info.addView(Ui.text(this, "↕️ נדנוד: " + AcState.SWING_NAMES[s.swing], fs, Ui.MUTED, false));
+        info.addView(Ui.text(this, s.display ? "💡 תצוגה דולקת" : "🌑 תצוגה כבויה", fs, s.display ? Ui.TEXT : Ui.MUTED, s.display));
+        r.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
+        body.addView(r);
+        // פס התריס
+        TextView slot = Ui.text(this, s.power && s.swing != 0 ? "〰 〰 〰 〰 〰" : "", 9, Ui.MUTED, false);
+        slot.setIncludeFontPadding(false);
+        slot.setGravity(Gravity.CENTER);
+        slot.setBackground(Ui.round(Ui.LINE, Ui.dp(this, 3)));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, Ui.dp(this, 14));
+        sl.setMargins(Ui.dp(this, 30), Ui.dp(this, 8), Ui.dp(this, 30), 0);
+        body.addView(slot, sl);
+        return body;
     }
 
     /** מוסיף כפתור לרשת של 3 בשורה (שורה חדשה כל 3) - בלי גלילה הצידה. */
@@ -560,6 +633,7 @@ public class MainActivity extends Activity {
         }
         offHint.setText(ambientText + members + (st.power ? "נשלחה הדלקה · " + AcState.MODE_NAMES[st.mode]
                 : (group != null ? "כבויים" : "המזגן כבוי") + " · השינויים יישלחו בהדלקה"));
+        renderPanels();
         modeVal.setText(AcState.MODE_ICONS[st.mode] + "  " + AcState.MODE_NAMES[st.mode]);
         fanVal.setText(AcState.FAN_NAMES[st.fan]);
         swingVal.setText(AcState.SWING_NAMES[st.swing]);
@@ -658,7 +732,16 @@ public class MainActivity extends Activity {
         }
         status("שולח…");
         Multi m = new Multi(ts.size(), "✓ התצוגה הוחלפה" + (ts.size() > 1 ? " (" + ts.size() + " מזגנים)" : ""));
-        for (AcConfig t : ts) Remote.command(t, FujitsuIr.CMD_DISPLAY, err -> m.done(t, err));
+        for (AcConfig t : ts) Remote.command(t, FujitsuIr.CMD_DISPLAY, err -> {
+            if (err == null) {   // זוכרים שהתצוגה הוחלפה
+                AcConfig f = store.ac(t.id);
+                if (f != null) { f.state.display = !f.state.display; store.saveState(f.id, f.state); }
+                if (targets.size() > 0 && targets.get(0).id == t.id) st.display = f != null ? f.state.display : !st.display;
+                for (AcConfig x : targets) if (x.id == t.id && f != null) x.state = f.state.copy();
+                refresh();
+            }
+            m.done(t, err);
+        });
     }
 
     /** לימוד כפתור התצוגה מהשלט המקורי דרך ה-RM4 של המזגן (לחיצה ארוכה על הכפתור = לימוד מחדש). */

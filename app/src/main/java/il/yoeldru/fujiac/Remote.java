@@ -208,6 +208,7 @@ public final class Remote {
         s.vertical = m.getOrDefault("ac_vdir", 0) == 1 ? AuxAc.V_SWING : 3;
         s.horizontal = m.getOrDefault("ac_hdir", 0) == 1 ? AuxAc.H_SWING : AuxAc.H_FIXED;
         if (m.containsKey("envtemp")) s.ambient = m.get("envtemp") / 10.0;
+        s.display = m.getOrDefault("scrdisp", 1) == 1 ? 1 : 0;
         return s;
     }
 
@@ -324,6 +325,7 @@ public final class Remote {
         else for (int i = 0; i < 4; i++) if (AUX_FAN[i] == a.fan) s.fan = i;
         boolean v = a.vertical == AuxAc.V_SWING, h = a.horizontal == AuxAc.H_SWING;
         s.swing = v && h ? 3 : v ? 1 : h ? 2 : 0;
+        s.display = a.display == 1;
         return s;
     }
 }
