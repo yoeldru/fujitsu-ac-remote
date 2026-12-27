@@ -357,6 +357,7 @@ public class AuxCloud {
             in.close();
             text = b.toString("UTF-8");
         }
+        lastResponse = path + " → " + code + " " + text;
         if (code == 401 || code == 403) throw new IOException("אין הרשאה (" + code + ")");
         if (code >= 400) throw new IOException("שגיאת שרת " + code);
         try {
@@ -364,6 +365,63 @@ public class AuxCloud {
         } catch (Exception e) {
             throw new IOException("תשובה לא תקינה מהענן");
         }
+    }
+
+    /** התשובה הגולמית האחרונה מהשרת - לבדיקת תקלות (2026-12-27). */
+    public static volatile String lastResponse = "";
+
+    /** שאילתת מצב חיבור (מחובר/מנותק) של מזגן בענן. */
+    public synchronized String queryState(String did) throws IOException {
+        Device d = device(did);
+        long ts = System.currentTimeMillis() / 1000;
+        try {
+            JSONObject header = new JSONObject();
+            header.put("namespace", "DNA.QueryState");
+            header.put("name", "queryState");
+            header.put("interfaceVersion", "2");
+            header.put("senderId", "sdk");
+            header.put("messageId", userId + "-" + ts);
+            header.put("messageType", "controlgw.batch");
+            header.put("timestamp", String.valueOf(ts));
+            JSONObject payload = new JSONObject();
+            payload.put("studata", new JSONArray().put(new JSONObject().put("did", d.did).put("devSession", d.devSession)));
+            payload.put("msgtype", "batch");
+            JSONObject req = new JSONObject().put("directive", new JSONObject().put("header", header).put("payload", payload));
+            authed("/device/control/v2/querystate", req.toString().replace("\\/", "/").getBytes(StandardCharsets.UTF_8), null);
+            return lastResponse;
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IOException(e.getMessage());
+        }
+    }
+
+    /** בדיקה מלאה: התחברות, רשימת מזגנים, מצב חיבור וקריאת פרמטרים - עם התשובות הגולמיות. */
+    public synchronized String diagnose() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            login();
+            sb.append("✓ התחברות: ").append(server).append("\n");
+            List<Device> list = discover();
+            sb.append("✓ נמצאו ").append(list.size()).append(" מזגנים\n");
+            for (Device d : list) {
+                sb.append("\n— ").append(d.name).append(" | pid ").append(d.pid)
+                        .append(" | flag ").append(d.typeFlag).append(" | mac ").append(d.mac).append("\n");
+                try { sb.append("מצב: ").append(cut(queryState(d.did))).append("\n"); }
+                catch (Exception e) { sb.append("מצב ✗ ").append(e.getMessage()).append(" | ").append(cut(lastResponse)).append("\n"); }
+                try { control(d, "get", new ArrayList<>(), new ArrayList<>()); sb.append("קריאה ✓ ").append(cut(lastResponse)).append("\n"); }
+                catch (Exception e) { sb.append("קריאה ✗ ").append(e.getMessage()).append(" | ").append(cut(lastResponse)).append("\n"); }
+            }
+        } catch (Exception e) {
+            sb.append("✗ ").append(e.getMessage()).append(" | ").append(cut(lastResponse));
+        }
+        return sb.toString();
+    }
+
+    static String cut(String s) {
+        if (s == null) return "";
+        s = s.replaceAll("\"(loginsession|devSession|cookie|aeskey|key)\"\\s*:\\s*\"[^\"]*\"", "\"$1\":\"…\"");
+        return s.length() > 600 ? s.substring(0, 600) + "…" : s;
     }
 
     // ---------- הצפנה ----------

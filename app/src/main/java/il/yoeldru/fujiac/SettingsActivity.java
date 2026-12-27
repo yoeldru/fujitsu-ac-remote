@@ -16,6 +16,7 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.net.InetAddress;
 import java.util.ArrayList;
@@ -378,6 +379,10 @@ public class SettingsActivity extends Activity {
             Ui.addWeighted(r, sync, 3);
             Ui.addWeighted(r, out, 3);
             c.addView(r);
+            Ui.spacer(c, 6);
+            Button diag = Ui.soft(this, "🩺 בדיקת חיבור לענן (לשליחה ל-Claude)");
+            diag.setOnClickListener(v -> cloudDiagnose());
+            c.addView(diag, new LinearLayout.LayoutParams(-1, -2));
             return c;
         }
         EditText user = new EditText(this);
@@ -404,6 +409,31 @@ public class SettingsActivity extends Activity {
         c.addView(Ui.text(this, "אותו מייל וסיסמה כמו באפליקציית Tornado (סיסמה קובעים שם: אני ← מוקד אישי ← שינוי הסיסמה). "
                 + "המזגנים יעבדו דרך הענן של טורנדו – מכל מקום, ואפליקציית Tornado ממשיכה לעבוד במקביל. הסיסמה נשמרת רק בטלפון הזה.", 12.5f, Ui.MUTED, false));
         return c;
+    }
+
+    /** בדיקת ענן מפורטת - מציג את התשובות הגולמיות עם כפתור העתקה (2026-12-27). */
+    private void cloudDiagnose() {
+        msg("בודק את החיבור לענן…");
+        Remote.NET.execute(() -> {
+            String rep = new il.yoeldru.fujiac.core.AuxCloud(il.yoeldru.fujiac.core.AuxCloud.AC_FREEDOM,
+                    store.cloudServer(), store.cloudUser(), store.cloudPass()).diagnose();
+            main.post(() -> {
+                msg("");
+                TextView tv = Ui.text(this, rep, 12, Ui.TEXT, false);
+                tv.setTextIsSelectable(true);
+                int pd = Ui.dp(this, 14);
+                tv.setPadding(pd, pd, pd, pd);
+                android.widget.ScrollView sv = new android.widget.ScrollView(this);
+                sv.addView(tv);
+                new AlertDialog.Builder(this).setTitle("בדיקת ענן").setView(sv)
+                        .setPositiveButton("📋 העתק", (d, w) -> {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("בדיקת ענן", rep));
+                            Toast.makeText(this, "הועתק – הדבק ושלח ל-Claude", Toast.LENGTH_LONG).show();
+                        })
+                        .setNegativeButton("סגור", null).show();
+            });
+        });
     }
 
     private void cloudConnect(String user, String pass) {
