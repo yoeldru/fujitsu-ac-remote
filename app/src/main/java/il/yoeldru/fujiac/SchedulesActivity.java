@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-26 18:40 - כיווץ קבוצות + הזזת תזמונים למעלה/למטה
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-27 22:20 - מסך נקי ומרווח · 2026-12-26 18:40 - כיווץ קבוצות + הזזת תזמונים למעלה/למטה
 // מסך תזמונים: הדלקה/כיבוי בשעה קבועה בימים נבחרים, קבוצות תזמונים, תזכורת שבת/חג וטיימר כיבוי מהיר.
 package il.yoeldru.fujiac;
 
@@ -31,21 +31,18 @@ public class SchedulesActivity extends Activity {
         super.onCreate(b);
         store = new Store(this);
         LinearLayout col = Ui.screen(this);
-        col.addView(Ui.text(this, "תזמונים וטיימר", 24, Ui.TEXT, true));
-        Ui.spacer(col, 6);
-        col.addView(Ui.text(this, "טיימר הכיבוי פועל על מה שנבחר במסך הראשי. בתזמון חדש בוחרים מזגן או קבוצה. התזמונים פועלים מהטלפון – הוא צריך להיות בבית ומחובר ל-Wi-Fi בשעת התזמון.",
-                12.5f, Ui.MUTED, false));
-        Ui.spacer(col, 12);
+        col.addView(Ui.text(this, "⏰ תזמונים", 22, Ui.TEXT, true));
+        Ui.spacer(col, 14);
 
         LinearLayout timer = Ui.card(this);
-        timer.addView(Ui.label(this, "טיימר כיבוי מהיר"));
+        timer.addView(Ui.label(this, "⏱️ כיבוי בעוד…"));
         LinearLayout tr = Ui.row(this);
         int[] mins = {30, 60, 90, 120, 180};
         String[] labels = {"½ שעה", "שעה", "1.5 ש׳", "שעתיים", "3 ש׳"};
         for (int k = 0; k < mins.length; k++) {
             final int m = mins[k];
             Button btn = Ui.soft(this, labels[k]);
-            btn.setTextSize(13);
+            btn.setTextSize(12.5f);
             btn.setOnClickListener(v -> offTimer(m));
             Ui.addWeighted(tr, btn, 3);
         }
@@ -59,7 +56,7 @@ public class SchedulesActivity extends Activity {
         Button add = Ui.primary(this, "＋ תזמון חדש");
         add.setOnClickListener(v -> editDialog());
         col.addView(add, new LinearLayout.LayoutParams(-1, -2));
-        Ui.spacer(col, 12);
+        Ui.spacer(col, 18);
 
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -142,14 +139,15 @@ public class SchedulesActivity extends Activity {
             if (!collapsed)
                 for (int k = 0; k < members.size(); k++)
                     list.addView(scheduleCard(members.get(k), true, k > 0, k < members.size() - 1));
-            Ui.spacer(list, 10);
+            Ui.spacer(list, 14);
         }
         java.util.List<JSONObject> loose = new java.util.ArrayList<>();
         for (int i = 0; i < a.length(); i++) if (SchedGroups.of(a.optJSONObject(i)).isEmpty()) loose.add(a.optJSONObject(i));
         if (!groups.isEmpty() && !loose.isEmpty()) list.addView(Ui.text(this, "ללא קבוצה", 14, Ui.MUTED, true));
         for (int k = 0; k < loose.size(); k++)
             list.addView(scheduleCard(loose.get(k), false, k > 0, k < loose.size() - 1));
-        list.addView(Ui.text(this, "לחיצה לעריכה · לחיצה ארוכה למחיקה · ▲▼ להזזה · לחיצה על כותרת קבוצה מכווצת / פותחת אותה, לחיצה ארוכה עליה לשינוי שם, הזזה ופירוק", 12, Ui.MUTED, false));
+        Ui.spacer(list, 6);
+        list.addView(Ui.text(this, "לחיצה – עריכה · לחיצה ארוכה – מחיקה\nקבוצה: לחיצה – כיווץ · לחיצה ארוכה – אפשרויות\nהתזמונים פועלים מהטלפון – הוא צריך להיות בבית ומחובר ל-Wi-Fi.", 11.5f, Ui.MUTED, false));
     }
 
     /** כותרת קבוצה: שם, כמה פעילים, ומתג שמפעיל / מבטל את כל התזמונים בקבוצה בבת אחת. */
@@ -159,15 +157,15 @@ public class SchedulesActivity extends Activity {
         boolean anyOn = active > 0;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(this, 12);
-        box.setPadding(p, p, p, p);
+        int p = Ui.dp(this, 10);
+        box.setPadding(p + Ui.dp(this, 4), p, p + Ui.dp(this, 4), p);
         box.setBackground(Ui.round(anyOn ? Ui.ACCENT : Ui.ACCENT_SOFT, Ui.dp(this, 14)));
         LinearLayout r = Ui.row(this);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         int fg = anyOn ? 0xFFFFFFFF : Ui.ACCENT;
-        texts.addView(Ui.text(this, (collapsed ? "◀ 📁 " : "▼ 📂 ") + g, 20, fg, true));
-        texts.addView(Ui.text(this, active + " מתוך " + members.size() + " פעילים" + (anyOn ? "" : " · הקבוצה מבוטלת"), 13, fg, false));
+        texts.addView(Ui.text(this, (collapsed ? "◀  " : "▼  ") + g, 17, fg, true));
+        texts.addView(Ui.text(this, active + "/" + members.size() + " פעילים" + (anyOn ? "" : " · מבוטלת"), 12, fg, false));
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch sw = new Switch(this);
         sw.setChecked(anyOn);
@@ -182,7 +180,7 @@ public class SchedulesActivity extends Activity {
         box.setOnClickListener(v -> { setCollapsed(g, !isCollapsed(g)); render(); });
         box.setOnLongClickListener(v -> { groupMenu(g); return true; });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.bottomMargin = Ui.dp(this, 6);
+        lp.bottomMargin = Ui.dp(this, 10);
         box.setLayoutParams(lp);
         return box;
     }
@@ -223,12 +221,12 @@ public class SchedulesActivity extends Activity {
 
     private android.view.View scheduleCard(JSONObject s, boolean inGroup, boolean canUp, boolean canDown) {
         LinearLayout card = Ui.card(this);
-        if (inGroup) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-            lp.setMarginStart(Ui.dp(this, 14));
-            lp.bottomMargin = Ui.dp(this, 8);
-            card.setLayoutParams(lp);
-        }
+        int cp = Ui.dp(this, 12);
+        card.setPadding(cp + Ui.dp(this, 2), cp, cp + Ui.dp(this, 2), cp);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+        if (inGroup) clp.setMarginStart(Ui.dp(this, 12));
+        clp.bottomMargin = Ui.dp(this, 10);
+        card.setLayoutParams(clp);
         LinearLayout r = Ui.row(this);
         boolean en = s.optBoolean("enabled", true);
         LinearLayout texts = new LinearLayout(this);
@@ -236,11 +234,12 @@ public class SchedulesActivity extends Activity {
         String nm = s.optString("name", "").trim();
         if (!nm.isEmpty()) {
             // כותרת בולטת: מודגשת, גדולה ובצבע הדגשה
-            TextView title = Ui.text(this, "🏷️ " + nm, 20, en ? Ui.ACCENT : Ui.MUTED, true);
-            title.setPadding(0, 0, 0, Ui.dp(this, 4));
+            TextView title = Ui.text(this, nm, 16.5f, en ? Ui.ACCENT : Ui.MUTED, true);
+            title.setPadding(0, 0, 0, Ui.dp(this, 2));
             texts.addView(title);
         }
-        TextView t = Ui.text(this, Scheduler.describe(s, store.acs().size() > 1 ? targetName(s) : null), 15, en ? Ui.TEXT : Ui.MUTED, false);
+        TextView t = Ui.text(this, Scheduler.describe(s, store.acs().size() > 1 ? targetName(s) : null), 13.5f, en ? Ui.TEXT : Ui.MUTED, false);
+        t.setLineSpacing(Ui.dp(this, 2), 1f);
         texts.addView(t);
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch sw = new Switch(this);
@@ -337,12 +336,12 @@ public class SchedulesActivity extends Activity {
         LinearLayout r = Ui.row(this);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        texts.addView(Ui.text(this, "🕯️ תזכורת לפני שבת וחג", 17, Ui.TEXT, true));
+        texts.addView(Ui.text(this, "🕯️ תזכורת לפני שבת וחג", 15.5f, Ui.TEXT, true));
         String sub;
         if (!cfg.enabled) sub = "כבויה";
         else {
             HolyReminder.Occ n = HolyReminder.next(this);
-            sub = n == null ? "אין מועד קרוב" : "הבאה: " + HolyReminder.whenText(n.when) + "\n" + n.title;
+            sub = n == null ? "אין מועד קרוב" : "הבאה: " + HolyReminder.whenText(n.when);
         }
         texts.addView(Ui.text(this, sub, 13, Ui.MUTED, false));
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -358,7 +357,7 @@ public class SchedulesActivity extends Activity {
         r.addView(sw);
         holyCard.addView(r);
         holyCard.setOnClickListener(v -> holyDialog());
-        holyCard.addView(Ui.text(this, "לחיצה להגדרות: שעה, שבת / חג, תאריכים נוספים", 12, Ui.ACCENT, false));
+
     }
 
     private void askNotifPermission() {
