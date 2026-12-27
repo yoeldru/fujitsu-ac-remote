@@ -1,4 +1,4 @@
-// עודכן: 2026-12-27 16:50 - שרת USA קודם, מזגנים משותפים, טמפרטורת חדר
+// עודכן: 2026-12-27 18:10 - תיקון "error data": devicetypeflag, idx, did · 2026-12-27 16:50 - שרת USA קודם, מזגנים משותפים, טמפרטורת חדר
 // נכתב: 2026-11-05 23:22 (שעון ישראל)
 // חיבור לענן של מזגני AUX / טורנדו (פלטפורמת BroadLink DNA) - שליטה גם מחוץ לבית.
 // מבוסס על broadlinkac2mqtt (auxcloud) ו-ha-aux-cloud: התחברות, רשימת מכשירים, קריאה וכתיבה של פרמטרים.
@@ -56,6 +56,7 @@ public class AuxCloud {
 
     public static class Device {
         public String did, name, pid, mac, devSession, cookie;
+        public int typeFlag = 0;
         /** MAC מנורמל: 12 תווי hex קטנים בסדר התצוגה. */
         public String macNorm() { return mac == null ? "" : mac.replaceAll("[^0-9a-fA-F]", "").toLowerCase(); }
     }
@@ -166,6 +167,7 @@ public class AuxCloud {
                 d.mac = e.optString("mac");
                 d.devSession = e.optString("devSession");
                 d.cookie = e.optString("cookie");
+                d.typeFlag = e.optInt("devicetypeFlag", 0);
                 if (d.pid.isEmpty() || d.mac.isEmpty() || seen.contains(d.did)) continue;
                 seen.add(d.did);
                 out.add(d);
@@ -242,15 +244,15 @@ public class AuxCloud {
             header.put("name", "KeyValueControl");
             header.put("interfaceVersion", "2");
             header.put("senderId", "sdk");
-            header.put("messageId", d.did + "-" + System.currentTimeMillis());
+            header.put("messageId", d.did + "-" + (System.currentTimeMillis() / 1000));
 
             JSONObject paired = new JSONObject();
             paired.put("did", d.did);
             paired.put("pid", d.pid);
             paired.put("mac", d.mac);
-            paired.put("devicetypeflag", 0);
+            paired.put("devicetypeflag", d.typeFlag);   // מרשימת המכשירים, כמו באינטגרציה שעובדת עם טורנדו
             paired.put("cookie", java.util.Base64.getEncoder().encodeToString(
-                    mapped.toString().getBytes(StandardCharsets.UTF_8)));
+                    mapped.toString().replace("\\/", "/").getBytes(StandardCharsets.UTF_8)));
 
             JSONObject endpoint = new JSONObject();
             endpoint.put("devicePairedInfo", paired);
@@ -258,17 +260,18 @@ public class AuxCloud {
             endpoint.put("cookie", new JSONObject());
             endpoint.put("devSession", d.devSession);
 
+            // 2026-12-27: מותאם בדיוק לאינטגרציה שעובדת עם טורנדו -
+            // idx תמיד 1, ו-did + val 0 רק בבקשת טמפרטורת החדר (params = ["mode"])
+            boolean ambient = "get".equals(act) && params.size() == 1 && "mode".equals(params.get(0));
             JSONArray vals = new JSONArray();
-            if ("get".equals(act) && params.size() == 1) {
-                vals.put(new JSONArray().put(new JSONObject().put("val", 0).put("idx", 1)));
-            }
+            if (ambient) vals.put(new JSONArray().put(new JSONObject().put("val", 0).put("idx", 1)));
             for (int i = 0; i < values.size(); i++)
-                vals.put(new JSONArray().put(new JSONObject().put("val", values.get(i)).put("idx", i + 1)));
+                vals.put(new JSONArray().put(new JSONObject().put("val", values.get(i)).put("idx", 1)));
             JSONObject payload = new JSONObject();
             payload.put("act", act);
             payload.put("params", new JSONArray(params));
             payload.put("vals", vals);
-            payload.put("did", d.did);
+            if (ambient) payload.put("did", d.did);
 
             JSONObject directive = new JSONObject();
             directive.put("header", header);
@@ -278,7 +281,7 @@ public class AuxCloud {
             req.put("directive", directive);
 
             JSONObject r = authed("/device/control/v2/sdkcontrol?license=" + URLEncoder.encode(profile.license, "UTF-8"),
-                    req.toString().getBytes(StandardCharsets.UTF_8), null);
+                    req.toString().replace("\\/", "/").getBytes(StandardCharsets.UTF_8), null);
             JSONObject ev = r.optJSONObject("event");
             if (ev == null) throw new IOException("תשובה לא צפויה מהענן");
             JSONObject evh = ev.optJSONObject("header"), evp = ev.optJSONObject("payload");
