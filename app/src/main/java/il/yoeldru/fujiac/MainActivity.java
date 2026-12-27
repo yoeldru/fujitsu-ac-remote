@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - כפתור תצוגה (Wi-Fi ישיר, IR בלימוד)
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-27 11:00 - כפתורי הדלק/כבה תמיד פעילים ובצבע מלא
 // המסך הראשי: הדלקה/כיבוי, טמפרטורה, מצב, מאוורר, תריסים, מועדפים.
 package il.yoeldru.fujiac;
 
@@ -390,18 +390,21 @@ public class MainActivity extends Activity {
     private void refresh() {
         tempView.setText(st.temp + "°");
         tempView.setTextColor(st.power ? (st.mode == FujitsuIr.MODE_HEAT ? Ui.HEAT : Ui.ACCENT) : Ui.MUTED);
-        // הכפתור שמתאים למצב הידוע מודגש, אבל שניהם תמיד פעילים
+        // שני הכפתורים תמיד בצבע מלא ותמיד לחיצים (2026-12-27): אי אפשר לדעת בוודאות מה מצב המזגן,
+        // אז אפשר לשלוח הדלקה/כיבוי שוב בכל רגע. המצב האחרון שנשלח מוצג בשורת המצב.
         powerBtn.setBackground(Ui.round(Ui.ON, Ui.dp(this, 16)));
         offBtn.setBackground(Ui.round(Ui.OFF, Ui.dp(this, 16)));
-        powerBtn.setAlpha(st.power ? 0.55f : 1f);
-        offBtn.setAlpha(st.power ? 1f : 0.55f);
+        powerBtn.setAlpha(1f);
+        offBtn.setAlpha(1f);
+        powerBtn.setEnabled(true);
+        offBtn.setEnabled(true);
         String members = "";
         if (group != null) {
             StringBuilder sb = new StringBuilder();
             for (AcConfig t : targets) { if (sb.length() > 0) sb.append(" + "); sb.append(t.name); }
             members = sb + " · ";
         }
-        offHint.setText(ambientText + members + (st.power ? AcState.MODE_NAMES[st.mode]
+        offHint.setText(ambientText + members + (st.power ? "נשלחה הדלקה · " + AcState.MODE_NAMES[st.mode]
                 : (group != null ? "כבויים" : "המזגן כבוי") + " · השינויים יישלחו בהדלקה"));
         modeSeg.select(st.mode);
         fanSeg.select(st.fan);
