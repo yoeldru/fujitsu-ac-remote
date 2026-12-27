@@ -229,7 +229,9 @@ public class AuxCloud {
         try {
             JSONObject ck = new JSONObject(new String(java.util.Base64.getDecoder().decode(d.cookie), StandardCharsets.UTF_8));
             JSONObject devObj = new JSONObject();
-            devObj.put("id", ck.optString("terminalid"));
+            // terminalid נשמר בסוג המקורי (מספר!) - אחרת השרת מחזיר INVALID_REQ "error data" (2026-12-27)
+            Object tid = ck.opt("terminalid");
+            devObj.put("id", tid == null ? "" : tid);
             devObj.put("key", ck.optString("aeskey"));
             devObj.put("devSession", d.devSession);
             devObj.put("aeskey", ck.optString("aeskey"));
@@ -271,7 +273,7 @@ public class AuxCloud {
             payload.put("act", act);
             payload.put("params", new JSONArray(params));
             payload.put("vals", vals);
-            if (ambient) payload.put("did", d.did);
+            payload.put("did", d.did);   // כמו בגרסה העדכנית של ha-aux-cloud
 
             JSONObject directive = new JSONObject();
             directive.put("header", header);
@@ -407,6 +409,13 @@ public class AuxCloud {
             for (Device d : list) {
                 sb.append("\n— ").append(d.name).append(" | pid ").append(d.pid)
                         .append(" | flag ").append(d.typeFlag).append(" | mac ").append(d.mac).append("\n");
+                try {
+                    JSONObject ck = new JSONObject(new String(java.util.Base64.getDecoder().decode(d.cookie), StandardCharsets.UTF_8));
+                    sb.append("cookie: ");
+                    java.util.Iterator<String> it = ck.keys();
+                    while (it.hasNext()) { String k = it.next(); Object v = ck.opt(k); sb.append(k).append("=").append(v == null ? "null" : v.getClass().getSimpleName()).append(" "); }
+                    sb.append("\n");
+                } catch (Exception e) { sb.append("cookie ✗ ").append(e.getMessage()).append("\n"); }
                 try { sb.append("מצב: ").append(cut(queryState(d.did))).append("\n"); }
                 catch (Exception e) { sb.append("מצב ✗ ").append(e.getMessage()).append(" | ").append(cut(lastResponse)).append("\n"); }
                 try { control(d, "get", new ArrayList<>(), new ArrayList<>()); sb.append("קריאה ✓ ").append(cut(lastResponse)).append("\n"); }
