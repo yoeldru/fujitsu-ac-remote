@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - כפתור תצוגה · 2026-12-27 16:40 - חיבור לחשבון טורנדו (ענן)
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - כפתור תצוגה · 2026-12-27 16:40 - חיבור לחשבון טורנדו (ענן) · 2026-12-27 17:50 - תיקון קריסה במזגן ענן
 // שכבת השליחה: מצב/פקודה → קוד IR דרך ה-RM4, או פקודה ישירה למזגן Wi-Fi. הכל ברקע.
 package il.yoeldru.fujiac;
 
@@ -54,7 +54,7 @@ public final class Remote {
     public interface StatusCallback { void done(AuxAc.Status status, String error); }
 
     public static synchronized BroadlinkDevice device(AcConfig ac) {
-        if (ac == null || !ac.hasDevice()) return null;
+        if (ac == null || !ac.hasLocal()) return null;   // מזגן ענן בלבד - אין חיבור מקומי (תיקון קריסה 2026-12-27)
         String key = ac.host + "|" + ac.mac + "|" + ac.devtype;
         BroadlinkDevice d = CACHE.get(key);
         if (d == null) {
@@ -289,7 +289,7 @@ public final class Remote {
         NET.execute(() -> {
             AuxAc.Status s = null;
             String err = null;
-            try { s = auxReadBlocking(ac); } catch (IOException e) { err = msg(e); }
+            try { s = auxReadBlocking(ac); } catch (Exception e) { err = msg(e); }
             final AuxAc.Status fs = s;
             final String fe = err;
             MAIN.post(() -> cb.done(fs, fe));
@@ -306,7 +306,7 @@ public final class Remote {
     private static void run(Job job, Callback cb) {
         NET.execute(() -> {
             String err = null;
-            try { job.run(); } catch (IOException e) { err = msg(e); }
+            try { job.run(); } catch (Exception e) { err = msg(e); }   // כל שגיאה מוצגת כהודעה ולא סוגרת את האפליקציה
             final String fErr = err;
             if (cb != null) MAIN.post(() -> cb.done(fErr));
         });

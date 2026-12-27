@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-27 11:00 - כפתורי הדלק/כבה תמיד פעילים ובצבע מלא
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-27 11:00 - כפתורי הדלק/כבה תמיד פעילים ובצבע מלא · 2026-12-27 17:50 - בלי גלילה לרוחב, חיווי דולק/כבוי חי לטורנדו
 // המסך הראשי: הדלקה/כיבוי, טמפרטורה, מצב, מאוורר, תריסים, מועדפים.
 package il.yoeldru.fujiac;
 
@@ -12,7 +12,6 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -39,7 +38,6 @@ public class MainActivity extends Activity {
     private LinearLayout acRow, updateCard;
     private Button gear;
     private TextView updateText;
-    private HorizontalScrollView acScroll;
     private TextView tempView, statusView, titleView, offHint;
     private Button powerBtn, offBtn;
     private Ui.Segmented modeSeg, fanSeg, swingSeg;
@@ -71,6 +69,9 @@ public class MainActivity extends Activity {
         refresh();
         renderFavorites();
         readLive();
+        readOthers();
+        h.removeCallbacks(liveTick);
+        h.postDelayed(liveTick, 60_000);
         UpdateUi.quietCheck(info -> {
             boolean has = info != null && info.isNewer();
             updateCard.setVisibility(has ? android.view.View.VISIBLE : android.view.View.GONE);
@@ -107,12 +108,10 @@ public class MainActivity extends Activity {
         col.addView(updateCard);
 
         // בחירת מזגן או קבוצה (מוצג כשיש יותר ממזגן אחד)
-        acScroll = new HorizontalScrollView(this);
-        acScroll.setHorizontalScrollBarEnabled(false);
-        acRow = Ui.row(this);
-        acRow.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
-        acScroll.addView(acRow);
-        col.addView(acScroll);
+        // בלי גלילה הצידה: הכפתורים נשברים לשורות של 3 (2026-12-27)
+        acRow = new LinearLayout(this);
+        acRow.setOrientation(LinearLayout.VERTICAL);
+        col.addView(acRow, new LinearLayout.LayoutParams(-1, -2));
         Ui.spacer(col, 10);
 
         // כרטיס ראשי: טמפרטורה + הפעלה
@@ -217,12 +216,9 @@ public class MainActivity extends Activity {
         favHead.addView(saveFav);
         fav.addView(favHead);
         Ui.spacer(fav, 6);
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        favRow = Ui.row(this);
-        favRow.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
-        hs.addView(favRow);
-        fav.addView(hs);
+        favRow = new LinearLayout(this);
+        favRow.setOrientation(LinearLayout.VERTICAL);
+        fav.addView(favRow, new LinearLayout.LayoutParams(-1, -2));
         col.addView(fav);
 
         // ניווט
@@ -267,7 +263,8 @@ public class MainActivity extends Activity {
     private void renderAcs() {
         acRow.removeAllViews();
         List<AcConfig> all = store.acs();
-        acScroll.setVisibility(all.size() > 1 ? android.view.View.VISIBLE : android.view.View.GONE);
+        acRow.setVisibility(all.size() > 1 ? android.view.View.VISIBLE : android.view.View.GONE);
+        chipCount = 0;
         // קבוצות
         JSONArray groups = store.groups();
         for (int i = 0; i < groups.length(); i++) {
@@ -297,6 +294,28 @@ public class MainActivity extends Activity {
             add.setOnClickListener(v -> GroupUi.edit(this, null, id -> afterGroupEdit(id)));
             addChip(add);
         }
+        padChips(acRow, chipCount);
+    }
+
+    private int chipCount = 0;
+
+    /** מוסיף כפתור לרשת של 3 בשורה (שורה חדשה כל 3). */
+    private void addToGrid(LinearLayout box, android.view.View v, int index) {
+        LinearLayout row;
+        if (index % 3 == 0) {
+            row = Ui.row(this);
+            LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+            if (index > 0) rl.topMargin = Ui.dp(this, 6);
+            box.addView(row, rl);
+        } else row = (LinearLayout) box.getChildAt(box.getChildCount() - 1);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        if (index % 3 != 2) lp.setMarginEnd(Ui.dp(this, 6));
+        row.addView(v, lp);
+    }
+
+    /** משלים את השורה האחרונה ברווחים, כדי שכל הכפתורים יהיו ברוחב שווה. */
+    private void padChips(LinearLayout box, int count) {
+        for (int i = count; i % 3 != 0; i++) addToGrid(box, new android.view.View(this), i);
     }
 
     private Button chip(String text, boolean sel) {
@@ -306,9 +325,9 @@ public class MainActivity extends Activity {
     }
 
     private void addChip(Button b) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMarginEnd(Ui.dp(this, 8));
-        acRow.addView(b, lp);
+        b.setSingleLine(true);
+        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        addToGrid(acRow, b, chipCount++);
     }
 
     private void afterGroupEdit(int id) {
@@ -377,6 +396,41 @@ public class MainActivity extends Activity {
                 renderAcs();
             });
         }
+    }
+
+    /** חיווי דולק/כבוי אמיתי לכל מזגני ה-Wi-Fi (טורנדו) ברשימה, גם אלה שלא נבחרו (2026-12-27). */
+    private void readOthers() {
+        for (AcConfig t : store.acs()) {
+            if (!t.isWifi()) continue;
+            boolean isTarget = false;
+            for (AcConfig x : targets) if (x.id == t.id) isTarget = true;
+            if (isTarget) continue;   // את הנבחרים כבר קורא readLive
+            final int acId = t.id;
+            Remote.auxRead(t, (stat, err) -> {
+                if (isFinishing() || stat == null) return;
+                AcConfig fresh = store.ac(acId);
+                if (fresh == null) return;
+                boolean was = fresh.state.power;
+                fresh.state = Remote.toAppState(stat, fresh.state);
+                store.saveAc(fresh);
+                if (was != fresh.state.power) renderAcs();
+            });
+        }
+    }
+
+    /** רענון החיווי כל דקה כל עוד המסך פתוח. */
+    private final Runnable liveTick = new Runnable() {
+        @Override public void run() {
+            if (isFinishing()) return;
+            if (!pending) { readLive(); readOthers(); }
+            h.postDelayed(this, 60_000);
+        }
+    };
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        h.removeCallbacks(liveTick);
     }
 
     /** שומר את המצב המוצג לכל המזגנים שבשליטה. */
@@ -607,9 +661,8 @@ public class MainActivity extends Activity {
                         }).setNegativeButton("ביטול", null).show();
                 return true;
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.setMarginEnd(Ui.dp(this, 8));
-            favRow.addView(b, lp);
+            addToGrid(favRow, b, i);
         }
+        padChips(favRow, a.length());
     }
 }

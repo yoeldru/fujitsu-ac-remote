@@ -302,7 +302,7 @@ public class SettingsActivity extends Activity {
         }
         devInfo.setText(!ac.hasDevice() ? "לא הוגדר עדיין"
                 : "✓ " + (ac.devName.isEmpty() ? "RM4" : ac.devName) + "\nIP: " + ac.host
-                + "\nMAC: " + ac.device().macString() + String.format("\nסוג: 0x%04X", ac.devtype));
+                + (ac.hasLocal() ? "\nMAC: " + ac.device().macString() : "") + String.format("\nסוג: 0x%04X", ac.devtype));
     }
 
     private void msg(String s) { if (msg != null) msg.setText(s); }
