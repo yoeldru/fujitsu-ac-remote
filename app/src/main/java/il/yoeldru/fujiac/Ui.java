@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל)
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · 2026-12-27 20:45 - fitTwoLines
 // רכיבי ממשק משותפים (נבנים בקוד, בלי ספריות חיצוניות) - כולל מצב כהה.
 package il.yoeldru.fujiac;
 
@@ -165,5 +165,16 @@ public final class Ui {
                 buttons[j].setTextColor(on ? Color.WHITE : ACCENT);
             }
         }
+    }
+
+    /** שם ארוך: עד 2 שורות, והכתב קטן אוטומטית עד שהכול נכנס - בלי "…" (2026-12-27). */
+    static void fitTwoLines(android.widget.TextView b) {
+        float maxSp = b.getTextSize() / b.getResources().getDisplayMetrics().scaledDensity;
+        int max = Math.max(11, Math.round(maxSp));
+        b.setSingleLine(false);
+        b.setMaxLines(2);
+        b.setEllipsize(null);
+        b.setGravity(android.view.Gravity.CENTER);
+        b.setAutoSizeTextTypeUniformWithConfiguration(9, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
     }
 }

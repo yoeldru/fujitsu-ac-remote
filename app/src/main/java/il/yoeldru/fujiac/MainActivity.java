@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-27 11:00 - כפתורי הדלק/כבה תמיד פעילים ובצבע מלא · 2026-12-27 17:50 - בלי גלילה לרוחב, חיווי דולק/כבוי חי לטורנדו
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-27 11:00 - כפתורי הדלק/כבה תמיד פעילים ובצבע מלא · 2026-12-27 17:50 - שמות ארוכים בשתי שורות בכתב קטן יותר · בלי גלילה לרוחב, חיווי דולק/כבוי חי לטורנדו
 // המסך הראשי: הדלקה/כיבוי, טמפרטורה, מצב, מאוורר, תריסים, מועדפים.
 package il.yoeldru.fujiac;
 
@@ -308,6 +308,7 @@ public class MainActivity extends Activity {
             if (index > 0) rl.topMargin = Ui.dp(this, 6);
             box.addView(row, rl);
         } else row = (LinearLayout) box.getChildAt(box.getChildCount() - 1);
+        if (v instanceof android.widget.TextView) Ui.fitTwoLines((android.widget.TextView) v);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
         if (index % 3 != 2) lp.setMarginEnd(Ui.dp(this, 6));
         row.addView(v, lp);
@@ -325,8 +326,6 @@ public class MainActivity extends Activity {
     }
 
     private void addChip(Button b) {
-        b.setSingleLine(true);
-        b.setEllipsize(android.text.TextUtils.TruncateAt.END);
         addToGrid(acRow, b, chipCount++);
     }
 

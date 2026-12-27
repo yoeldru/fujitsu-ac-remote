@@ -591,8 +591,7 @@ public class SchedulesActivity extends Activity {
                 final String g = opts.get(i);
                 Button chip = Ui.soft(this, g.isEmpty() ? "בלי קבוצה" : "📁 " + g);
                 chip.setTextSize(13);
-                chip.setSingleLine(true);
-                chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                Ui.fitTwoLines(chip);   // שם ארוך: 2 שורות וכתב קטן יותר, בלי "…"
                 chip.setOnClickListener(x -> grpEt.setText(g));
                 Ui.addWeighted(chips, chip, 3);
             }
