@@ -45,11 +45,15 @@ public class ScheduleReceiver extends BroadcastReceiver {
             if (!turnOn) {
                 st.power = false;
             } else {
+                if (s.optBoolean("useDefaults", false) && ac.defaults != null) {
+                    st = ac.defaults.copy();   // ברירת המחדל של המזגן הזה (2026-12-27)
+                } else {
+                    st.temp = s.optInt("temp", st.temp);
+                    st.mode = s.optInt("mode", st.mode);
+                    st.fan = s.optInt("fan", st.fan);
+                    st.swing = s.optInt("swing", st.swing);
+                }
                 st.power = true;
-                st.temp = s.optInt("temp", st.temp);
-                st.mode = s.optInt("mode", st.mode);
-                st.fan = s.optInt("fan", st.fan);
-                st.swing = s.optInt("swing", st.swing);
             }
             store.saveState(ac.id, st);
             // בתזמון תמיד שולחים "הדלקה" מפורשת - כך המזגן יידלק גם אם הופעל/כובה בשלט הרגיל

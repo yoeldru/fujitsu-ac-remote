@@ -35,12 +35,12 @@ public class MainActivity extends Activity {
     /** מזגנים בקבוצה שהיו כבויים - בשליחה הבאה יקבלו פקודת הדלקה. */
     private final Set<Integer> needOn = new HashSet<>();
     private AcState st;
-    private LinearLayout acRow, updateCard;
-    private Button gear;
+    private LinearLayout updateCard, moreBody;
+    private Button gear, pickerBtn;
+    private TextView modeVal, fanVal, swingVal, moreArrow;
     private TextView updateText;
-    private TextView tempView, statusView, titleView, offHint;
+    private TextView tempView, statusView, offHint;
     private Button powerBtn, offBtn;
-    private Ui.Segmented modeSeg, fanSeg, swingSeg;
     private LinearLayout favRow;
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean pending = false;
@@ -64,7 +64,6 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         load();
-        titleView.setText(title());
         renderAcs();
         refresh();
         renderFavorites();
@@ -75,7 +74,7 @@ public class MainActivity extends Activity {
         UpdateUi.quietCheck(info -> {
             boolean has = info != null && info.isNewer();
             updateCard.setVisibility(has ? android.view.View.VISIBLE : android.view.View.GONE);
-            gear.setText(has ? "⚙️ הגדרות 🔴" : "⚙️ הגדרות");
+            gear.setText(has ? "⚙️🔴\nהגדרות" : "⚙️\nהגדרות");
             if (has) updateText.setText("🔴 עדכון זמין – גרסה 1.0." + info.build);
         });
     }
@@ -83,14 +82,22 @@ public class MainActivity extends Activity {
     private void build() {
         LinearLayout col = Ui.screen(this);
 
-        // כותרת
+        // ===== כותרת נקייה (2026-12-27): בחירת מזגן ברשימה נפתחת + אייקונים עם כיתוב מתחת =====
         LinearLayout head = Ui.row(this);
-        titleView = Ui.text(this, title(), 24, Ui.TEXT, true);
-        head.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1f));
-        gear = Ui.soft(this, "⚙️ הגדרות");
-        gear.setTextSize(13);
+        pickerBtn = Ui.button(this, "", Ui.ACCENT_SOFT, Ui.ACCENT);
+        pickerBtn.setTextSize(16);
+        pickerBtn.setOnClickListener(v -> openPicker());
+        head.addView(pickerBtn, new LinearLayout.LayoutParams(0, -2, 1f));
+        Button sched = iconBtn("⏰\nתזמונים");
+        sched.setOnClickListener(v -> startActivity(new Intent(this, SchedulesActivity.class)));
+        gear = iconBtn("⚙️\nהגדרות");
         gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
-        head.addView(gear);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 64), -2);
+        ilp.setMarginStart(Ui.dp(this, 6));
+        head.addView(sched, ilp);
+        LinearLayout.LayoutParams ilp2 = new LinearLayout.LayoutParams(Ui.dp(this, 64), -2);
+        ilp2.setMarginStart(Ui.dp(this, 6));
+        head.addView(gear, ilp2);
         col.addView(head);
         Ui.spacer(col, 10);
 
@@ -107,110 +114,66 @@ public class MainActivity extends Activity {
         updateCard.setVisibility(android.view.View.GONE);
         col.addView(updateCard);
 
-        // בחירת מזגן או קבוצה (מוצג כשיש יותר ממזגן אחד)
-        // בלי גלילה הצידה: הכפתורים נשברים לשורות של 3 (2026-12-27)
-        acRow = new LinearLayout(this);
-        acRow.setOrientation(LinearLayout.VERTICAL);
-        col.addView(acRow, new LinearLayout.LayoutParams(-1, -2));
-        Ui.spacer(col, 10);
-
-        // כרטיס ראשי: טמפרטורה + הפעלה
+        // ===== כרטיס ראשי: טמפרטורה, מצב והפעלה =====
         LinearLayout main = Ui.card(this);
         main.setGravity(Gravity.CENTER_HORIZONTAL);
         LinearLayout tRow = Ui.row(this);
         tRow.setGravity(Gravity.CENTER);
         Button minus = Ui.soft(this, "−");
-        minus.setTextSize(28);
+        minus.setTextSize(26);
         Button plus = Ui.soft(this, "+");
-        plus.setTextSize(28);
-        tempView = Ui.text(this, "24°", 64, Ui.TEXT, true);
+        plus.setTextSize(26);
+        tempView = Ui.text(this, "24°", 58, Ui.TEXT, true);
         tempView.setGravity(Gravity.CENTER);
         // ב-RTL: פלוס מימין, מינוס משמאל
-        tRow.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64)));
+        tRow.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
         tRow.addView(tempView, new LinearLayout.LayoutParams(0, -2, 1f));
-        tRow.addView(minus, new LinearLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64)));
+        tRow.addView(minus, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
         plus.setOnClickListener(v -> changeTemp(1));
         minus.setOnClickListener(v -> changeTemp(-1));
         main.addView(tRow);
-        offHint = Ui.text(this, "", 13, Ui.MUTED, false);
+        offHint = Ui.text(this, "", 12.5f, Ui.MUTED, false);
         offHint.setGravity(Gravity.CENTER);
         main.addView(offHint, new LinearLayout.LayoutParams(-1, -2));
         Ui.spacer(main, 10);
-        // שני כפתורים קבועים: הדלקה וכיבוי שולחים תמיד, בלי קשר למה שהאפליקציה חושבת
-        // (למשל כשמישהו הדליק מהשלט המקורי)
+        // שני כפתורים קבועים: הדלקה וכיבוי שולחים תמיד
         LinearLayout pr = Ui.row(this);
         powerBtn = Ui.button(this, "⏻  הדלק", Ui.ON, Color.WHITE);
-        powerBtn.setTextSize(18);
+        powerBtn.setTextSize(17);
         powerBtn.setOnClickListener(v -> setPower(true));
         offBtn = Ui.button(this, "⏻  כבה", Ui.OFF, Color.WHITE);
-        offBtn.setTextSize(18);
+        offBtn.setTextSize(17);
         offBtn.setOnClickListener(v -> setPower(false));
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1f);
         plp.setMarginEnd(Ui.dp(this, 5));
         pr.addView(powerBtn, plp);
-        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1f);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1f);
         olp.setMarginStart(Ui.dp(this, 5));
         pr.addView(offBtn, olp);
         main.addView(pr);
+        Ui.spacer(main, 10);
+        // מצב ומאוורר - רשימות נפתחות
+        LinearLayout dd = Ui.row(this);
+        String[] modeItems = new String[5];
+        for (int i = 0; i < 5; i++) modeItems[i] = AcState.MODE_ICONS[i] + "  " + AcState.MODE_NAMES[i];
+        LinearLayout modeBox = dropBox("מצב", i -> { st.mode = i; changed(); }, modeItems, () -> st.mode);
+        modeVal = (TextView) modeBox.getTag();
+        LinearLayout fanBox = dropBox("מאוורר", i -> { st.fan = i; changed(); }, AcState.FAN_NAMES, () -> st.fan);
+        fanVal = (TextView) fanBox.getTag();
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(0, -2, 1f);
+        dl.setMarginEnd(Ui.dp(this, 5));
+        dd.addView(modeBox, dl);
+        LinearLayout.LayoutParams dl2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        dl2.setMarginStart(Ui.dp(this, 5));
+        dd.addView(fanBox, dl2);
+        main.addView(dd);
         col.addView(main);
 
-        // מצב
-        LinearLayout modeCard = Ui.card(this);
-        modeCard.addView(Ui.label(this, "מצב"));
-        String[] modes = new String[5];
-        for (int i = 0; i < 5; i++) modes[i] = AcState.MODE_ICONS[i] + "\n" + AcState.MODE_NAMES[i];
-        modeSeg = new Ui.Segmented(this, modes, i -> { st.mode = i; changed(); });
-        modeCard.addView(modeSeg.view);
-        Ui.spacer(modeCard, 14);
-        modeCard.addView(Ui.label(this, "מהירות מאוורר"));
-        fanSeg = new Ui.Segmented(this, AcState.FAN_NAMES, i -> { st.fan = i; changed(); });
-        modeCard.addView(fanSeg.view);
-        col.addView(modeCard);
-
-        // תריסים
-        LinearLayout louver = Ui.card(this);
-        louver.addView(Ui.label(this, "תריסים – נדנוד אוטומטי"));
-        swingSeg = new Ui.Segmented(this, AcState.SWING_NAMES, i -> { st.swing = i; changed(); });
-        louver.addView(swingSeg.view);
-        Ui.spacer(louver, 14);
-        louver.addView(Ui.label(this, "תריסים – כיוון ידני (כל לחיצה = צעד אחד)"));
-        LinearLayout stepRow = Ui.row(this);
-        Button vert = Ui.primary(this, "↕️  למעלה / למטה");
-        Button horiz = Ui.primary(this, "↔️  ימינה / שמאלה");
-        vert.setOnClickListener(v -> sendShort(FujitsuIr.CMD_STEP_VERT, "התריס האנכי זז צעד"));
-        horiz.setOnClickListener(v -> sendShort(FujitsuIr.CMD_STEP_HORIZ, "התריס האופקי זז צעד"));
-        Ui.addWeighted(stepRow, vert, 4);
-        Ui.addWeighted(stepRow, horiz, 4);
-        louver.addView(stepRow);
-        col.addView(louver);
-
-        // מיוחדים
-        LinearLayout extra = Ui.card(this);
-        extra.addView(Ui.label(this, "מצבים מיוחדים"));
-        LinearLayout exRow = Ui.row(this);
-        Button eco = Ui.soft(this, "🍃 אקונומי");
-        Button pow = Ui.soft(this, "⚡ עוצמתי");
-        eco.setOnClickListener(v -> sendShort(FujitsuIr.CMD_ECONO, "מצב אקונומי הוחלף"));
-        pow.setOnClickListener(v -> sendShort(FujitsuIr.CMD_POWERFUL, "מצב עוצמתי הוחלף"));
-        Ui.addWeighted(exRow, eco, 4);
-        Ui.addWeighted(exRow, pow, 4);
-        extra.addView(exRow);
-        Ui.spacer(extra, 8);
-        // תצוגת המזגן (המסך/הנוריות) - כדי שלא יפריע לישון
-        Button disp = Ui.soft(this, "💡 הדלק / כבה תצוגה במזגן");
-        disp.setOnClickListener(v -> toggleDisplay());
-        disp.setOnLongClickListener(v -> {
-            if (targets.size() == 1 && !targets.get(0).isWifi()) learnDisplay(targets.get(0));
-            return true;
-        });
-        extra.addView(disp, new LinearLayout.LayoutParams(-1, -2));
-        col.addView(extra);
-
-        // מועדפים
+        // ===== מועדפים (כולל ברירת המחדל של המזגן) =====
         LinearLayout fav = Ui.card(this);
         LinearLayout favHead = Ui.row(this);
         favHead.addView(Ui.label(this, "מועדפים"), new LinearLayout.LayoutParams(0, -2, 1f));
-        Button saveFav = Ui.soft(this, "＋ שמור מצב נוכחי");
+        Button saveFav = Ui.soft(this, "＋ שמור");
         saveFav.setTextSize(12.5f);
         saveFav.setOnClickListener(v -> addFavorite());
         favHead.addView(saveFav);
@@ -221,16 +184,59 @@ public class MainActivity extends Activity {
         fav.addView(favRow, new LinearLayout.LayoutParams(-1, -2));
         col.addView(fav);
 
-        // ניווט
-        LinearLayout nav = Ui.row(this);
-        Button sched = Ui.soft(this, "⏰ תזמונים וטיימר");
+        // ===== "עוד" - מתקפל: תריסים, מצבים מיוחדים, תצוגה, ברירת מחדל, כפתורים נלמדים =====
+        LinearLayout more = Ui.card(this);
+        LinearLayout moreHead = Ui.row(this);
+        moreHead.addView(Ui.text(this, "עוד: תריסים, תצוגה, אקונומי, עוצמתי", 14, Ui.MUTED, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        moreArrow = Ui.text(this, "▾", 18, Ui.MUTED, true);
+        moreHead.addView(moreArrow);
+        moreHead.setOnClickListener(v -> setMoreOpen(moreBody.getVisibility() != android.view.View.VISIBLE));
+        more.addView(moreHead);
+        moreBody = new LinearLayout(this);
+        moreBody.setOrientation(LinearLayout.VERTICAL);
+        Ui.spacer(moreBody, 10);
+        LinearLayout swingBox = dropBox("נדנוד תריסים", i -> { st.swing = i; changed(); }, AcState.SWING_NAMES, () -> st.swing);
+        swingVal = (TextView) swingBox.getTag();
+        moreBody.addView(swingBox, new LinearLayout.LayoutParams(-1, -2));
+        Ui.spacer(moreBody, 8);
+        moreBody.addView(Ui.text(this, "כיוון ידני – כל לחיצה זזה צעד", 12.5f, Ui.MUTED, false));
+        LinearLayout stepRow = Ui.row(this);
+        Button vert = Ui.soft(this, "↕️ למעלה/למטה");
+        Button horiz = Ui.soft(this, "↔️ ימינה/שמאלה");
+        vert.setOnClickListener(v -> sendShort(FujitsuIr.CMD_STEP_VERT, "התריס האנכי זז צעד"));
+        horiz.setOnClickListener(v -> sendShort(FujitsuIr.CMD_STEP_HORIZ, "התריס האופקי זז צעד"));
+        Ui.addWeighted(stepRow, vert, 4);
+        Ui.addWeighted(stepRow, horiz, 4);
+        moreBody.addView(stepRow);
+        Ui.spacer(moreBody, 8);
+        LinearLayout exRow = Ui.row(this);
+        Button eco = Ui.soft(this, "🍃 אקונומי");
+        Button pow = Ui.soft(this, "⚡ עוצמתי");
+        Button disp = Ui.soft(this, "💡 תצוגה");
+        eco.setOnClickListener(v -> sendShort(FujitsuIr.CMD_ECONO, "מצב אקונומי הוחלף"));
+        pow.setOnClickListener(v -> sendShort(FujitsuIr.CMD_POWERFUL, "מצב עוצמתי הוחלף"));
+        disp.setOnClickListener(v -> toggleDisplay());
+        disp.setOnLongClickListener(v -> {
+            if (targets.size() == 1 && !targets.get(0).isWifi()) learnDisplay(targets.get(0));
+            return true;
+        });
+        Ui.addWeighted(exRow, eco, 3);
+        Ui.addWeighted(exRow, pow, 3);
+        Ui.addWeighted(exRow, disp, 3);
+        moreBody.addView(exRow);
+        Ui.spacer(moreBody, 8);
+        LinearLayout lastRow = Ui.row(this);
+        Button defBtn = Ui.soft(this, "⭐ שמור כברירת מחדל");
+        defBtn.setOnClickListener(v -> saveDefaults());
         Button learn = Ui.soft(this, "🎓 כפתורים נלמדים");
-        sched.setOnClickListener(v -> startActivity(new Intent(this, SchedulesActivity.class)));
         learn.setOnClickListener(v -> startActivity(new Intent(this, LearnActivity.class)));
-        Ui.addWeighted(nav, sched, 4);
-        Ui.addWeighted(nav, learn, 4);
-        col.addView(nav);
-        Ui.spacer(col, 14);
+        Ui.addWeighted(lastRow, defBtn, 3);
+        Ui.addWeighted(lastRow, learn, 3);
+        moreBody.addView(lastRow);
+        more.addView(moreBody);
+        col.addView(more);
+        setMoreOpen(store.list("ui_more_open").length() > 0);
+        Ui.spacer(col, 10);
 
         statusView = Ui.text(this, "", 13, Ui.MUTED, false);
         statusView.setGravity(Gravity.CENTER);
@@ -260,46 +266,51 @@ public class MainActivity extends Activity {
         return group != null ? "👥 " + group.optString("name") : ac.name;
     }
 
+    /** הכפתור העליון: שם המזגן/הקבוצה הנבחרים עם חיווי דולק/כבוי. */
     private void renderAcs() {
-        acRow.removeAllViews();
+        boolean on = group != null ? groupAnyOn() : (store.ac(ac.id) != null && store.ac(ac.id).state.power);
+        pickerBtn.setText((on ? "🟢  " : "⚪  ") + title() + (store.acs().size() > 1 ? "   ▾" : ""));
+        Ui.fitTwoLines(pickerBtn);
+    }
+
+    /** רשימה נפתחת: כל המזגנים והקבוצות עם חיווי. לחיצה ארוכה על מזגן = כיבוי מהיר, על קבוצה = עריכה. */
+    private void openPicker() {
         List<AcConfig> all = store.acs();
-        acRow.setVisibility(all.size() > 1 ? android.view.View.VISIBLE : android.view.View.GONE);
-        chipCount = 0;
-        // קבוצות
+        if (all.size() < 2) return;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 14);
+        box.setPadding(p, p / 2, p, p / 2);
+        AlertDialog[] dlg = new AlertDialog[1];
+        for (AcConfig a0 : all) {
+            AcConfig a = store.ac(a0.id);
+            boolean sel = group == null && a.id == ac.id;
+            Button b = pickRow((a.state.power ? "🟢  " : "⚪  ") + a.name, sel);
+            b.setOnClickListener(v -> { dlg[0].dismiss(); switchTo(a.id); });
+            b.setOnLongClickListener(v -> { dlg[0].dismiss(); quickOff(a); return true; });
+            box.addView(b, rowLp());
+        }
         JSONArray groups = store.groups();
         for (int i = 0; i < groups.length(); i++) {
             JSONObject g = groups.optJSONObject(i);
-            List<AcConfig> m = store.members(g);
             boolean anyOn = false;
-            for (AcConfig t : m) anyOn |= t.state.power;
+            for (AcConfig t : store.members(g)) anyOn |= t.state.power;
             boolean sel = group != null && group.optInt("id") == g.optInt("id");
-            Button b = chip((anyOn ? "🟢 " : "⚪ ") + "👥 " + g.optString("name"), sel);
-            b.setOnClickListener(v -> switchToGroup(g.optInt("id")));
-            b.setOnLongClickListener(v -> {
-                GroupUi.edit(this, g, id -> afterGroupEdit(id));
-                return true;
-            });
-            addChip(b);
+            Button b = pickRow((anyOn ? "🟢  " : "⚪  ") + "👥 " + g.optString("name"), sel);
+            b.setOnClickListener(v -> { dlg[0].dismiss(); switchToGroup(g.optInt("id")); });
+            b.setOnLongClickListener(v -> { dlg[0].dismiss(); GroupUi.edit(this, g, id -> afterGroupEdit(id)); return true; });
+            box.addView(b, rowLp());
         }
-        // מזגנים בודדים
-        for (AcConfig a : all) {
-            boolean sel = group == null && a.id == ac.id;
-            Button b = chip((a.state.power ? "🟢 " : "⚪ ") + a.name, sel);
-            b.setOnClickListener(v -> switchTo(a.id));
-            b.setOnLongClickListener(v -> { quickOff(a); return true; });
-            addChip(b);
-        }
-        if (all.size() > 1) {
-            Button add = chip("＋ קבוצה", false);
-            add.setOnClickListener(v -> GroupUi.edit(this, null, id -> afterGroupEdit(id)));
-            addChip(add);
-        }
-        padChips(acRow, chipCount);
+        box.addView(Ui.text(this, "לחיצה ארוכה על מזגן – כיבוי מהיר · על קבוצה – עריכה", 12, Ui.MUTED, false));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(box);
+        dlg[0] = new AlertDialog.Builder(this).setTitle("בחר מזגן או קבוצה").setView(sv)
+                .setPositiveButton("＋ קבוצה חדשה", (d, w) -> GroupUi.edit(this, null, id -> afterGroupEdit(id)))
+                .setNegativeButton("סגור", null).create();
+        dlg[0].show();
     }
 
-    private int chipCount = 0;
-
-    /** מוסיף כפתור לרשת של 3 בשורה (שורה חדשה כל 3). */
+    /** מוסיף כפתור לרשת של 3 בשורה (שורה חדשה כל 3) - בלי גלילה הצידה. */
     private void addToGrid(LinearLayout box, android.view.View v, int index) {
         LinearLayout row;
         if (index % 3 == 0) {
@@ -319,14 +330,102 @@ public class MainActivity extends Activity {
         for (int i = count; i % 3 != 0; i++) addToGrid(box, new android.view.View(this), i);
     }
 
-    private Button chip(String text, boolean sel) {
+    private Button pickRow(String text, boolean sel) {
         Button b = Ui.button(this, text, sel ? Ui.ACCENT : Ui.ACCENT_SOFT, sel ? Color.WHITE : Ui.ACCENT);
-        b.setTextSize(14);
+        b.setTextSize(16);
+        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         return b;
     }
 
-    private void addChip(Button b) {
-        addToGrid(acRow, b, chipCount++);
+    private LinearLayout.LayoutParams rowLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 6);
+        return lp;
+    }
+
+    private Button iconBtn(String text) {
+        Button b = Ui.button(this, text, Ui.ACCENT_SOFT, Ui.ACCENT);
+        b.setTextSize(11.5f);
+        b.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        b.setMinHeight(0); b.setMinimumHeight(0);
+        return b;
+    }
+
+    interface IntGetter { int get(); }
+
+    /** קופסת "רשימה נפתחת": כותרת קטנה + הערך הנוכחי + ▾. ה-TextView של הערך נשמר ב-tag. */
+    private LinearLayout dropBox(String label, Ui.Segmented.OnPick pick, String[] items, IntGetter cur) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 10);
+        box.setPadding(p, p / 2, p, p / 2);
+        android.graphics.drawable.GradientDrawable bg = Ui.round(Color.TRANSPARENT, Ui.dp(this, 12));
+        bg.setStroke(Ui.dp(this, 1), Ui.ACCENT_SOFT);
+        box.setBackground(bg);
+        box.addView(Ui.text(this, label, 12, Ui.MUTED, false));
+        LinearLayout r = Ui.row(this);
+        TextView val = Ui.text(this, "", 16, Ui.TEXT, true);
+        r.addView(val, new LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(Ui.text(this, "▾", 16, Ui.MUTED, true));
+        box.addView(r);
+        box.setTag(val);
+        box.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(label)
+                .setSingleChoiceItems(items, cur.get(), (d, w) -> { d.dismiss(); pick.pick(w); })
+                .setNegativeButton("ביטול", null).show());
+        return box;
+    }
+
+    private void setMoreOpen(boolean open) {
+        moreBody.setVisibility(open ? android.view.View.VISIBLE : android.view.View.GONE);
+        moreArrow.setText(open ? "▴" : "▾");
+        store.saveList("ui_more_open", open ? new JSONArray().put(1) : new JSONArray());
+    }
+
+    // ===== ברירת מחדל לכל מזגן (2026-12-27) =====
+    /** שומר את המצב הנוכחי כברירת המחדל של המזגן (או של כל מזגן בקבוצה). */
+    private void saveDefaults() {
+        String who = group != null ? "כל המזגנים בקבוצה" : ac.name;
+        new AlertDialog.Builder(this).setTitle("⭐ ברירת מחדל ל" + who)
+                .setMessage(st.temp + "° · " + AcState.MODE_NAMES[st.mode] + " · מאוורר " + AcState.FAN_NAMES[st.fan]
+                        + " · נדנוד " + AcState.SWING_NAMES[st.swing]
+                        + "\n\nתופעל בלחיצה על \"הדלק\" כשהמזגן כבוי, ובתזמוני הדלקה שמסומן בהם \"ברירת מחדל\".")
+                .setPositiveButton("שמור", (d, w) -> {
+                    for (AcConfig t : targets) {
+                        AcConfig f = store.ac(t.id);
+                        if (f == null) continue;
+                        f.defaults = st.copy();
+                        f.defaults.power = true;
+                        store.saveAc(f);
+                    }
+                    renderFavorites();
+                    status("⭐ ברירת המחדל נשמרה");
+                })
+                .setNegativeButton("ביטול", null).show();
+    }
+
+    /** מפעיל את ברירת המחדל של כל מזגן ביעד (מי שאין לו - נשאר עם המצב הנוכחי) ושולח הדלקה. */
+    private boolean applyDefaultsAndSend() {
+        boolean any = false;
+        List<AcConfig> ts = new ArrayList<>();
+        for (AcConfig t : targets) {
+            AcConfig f = store.ac(t.id);
+            if (f == null) continue;
+            AcState s2 = (f.defaults != null ? f.defaults : st).copy();
+            if (f.defaults != null) any = true;
+            s2.power = true;
+            f.state = s2;
+            store.saveState(f.id, s2);
+            t.state = s2.copy();
+            ts.add(f);
+        }
+        if (!any) return false;
+        st = ts.get(0).state.copy();
+        refresh();
+        renderAcs();
+        status("שולח ברירת מחדל…");
+        Multi m = new Multi(ts.size(), "✓ הודלק בברירת המחדל" + (ts.size() > 1 ? " (" + ts.size() + " מזגנים)" : ""));
+        for (AcConfig f : ts) Remote.apply(f, f.state, true, err -> m.done(f, err));
+        return true;
     }
 
     private void afterGroupEdit(int id) {
@@ -356,7 +455,6 @@ public class MainActivity extends Activity {
     private void reloadScreen() {
         needOn.clear();
         load();
-        titleView.setText(title());
         renderAcs();
         refresh();
         status("");
@@ -460,9 +558,9 @@ public class MainActivity extends Activity {
         }
         offHint.setText(ambientText + members + (st.power ? "נשלחה הדלקה · " + AcState.MODE_NAMES[st.mode]
                 : (group != null ? "כבויים" : "המזגן כבוי") + " · השינויים יישלחו בהדלקה"));
-        modeSeg.select(st.mode);
-        fanSeg.select(st.fan);
-        swingSeg.select(st.swing);
+        modeVal.setText(AcState.MODE_ICONS[st.mode] + "  " + AcState.MODE_NAMES[st.mode]);
+        fanVal.setText(AcState.FAN_NAMES[st.fan]);
+        swingVal.setText(AcState.SWING_NAMES[st.swing]);
     }
 
     private void changeTemp(int d) {
@@ -487,6 +585,8 @@ public class MainActivity extends Activity {
     private void setPower(boolean on) {
         h.removeCallbacks(pendingSend);
         pending = false;
+        // הדלקה כשהמזגן כבוי → ברירת המחדל של כל מזגן (אם נקבעה)
+        if (on && !st.power) { needOn.clear(); if (applyDefaultsAndSend()) return; }
         st.power = on;
         saveAll();
         refresh();
@@ -632,10 +732,14 @@ public class MainActivity extends Activity {
     private void renderFavorites() {
         favRow.removeAllViews();
         JSONArray a = store.list(Store.FAVORITES);
-        if (a.length() == 0) {
-            favRow.addView(Ui.text(this, "עדיין אין מועדפים", 13, Ui.MUTED, false));
-            return;
-        }
+        // ⭐ ברירת המחדל - תמיד ראשונה
+        AcConfig f0 = store.ac(targets.get(0).id);
+        boolean hasDef = f0 != null && f0.defaults != null;
+        Button def = Ui.soft(this, hasDef ? "⭐ ברירת מחדל\n" + f0.defaults.temp + "° " + AcState.MODE_ICONS[f0.defaults.mode] : "⭐ קבע ברירת מחדל");
+        def.setTextSize(13);
+        def.setOnClickListener(v -> { if (hasDef) applyDefaultsAndSend(); else saveDefaults(); });
+        def.setOnLongClickListener(v -> { saveDefaults(); return true; });
+        addToGrid(favRow, def, 0);
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             final int idx = i;
@@ -660,8 +764,8 @@ public class MainActivity extends Activity {
                         }).setNegativeButton("ביטול", null).show();
                 return true;
             });
-            addToGrid(favRow, b, i);
+            addToGrid(favRow, b, i + 1);
         }
-        padChips(favRow, a.length());
+        padChips(favRow, a.length() + 1);
     }
 }

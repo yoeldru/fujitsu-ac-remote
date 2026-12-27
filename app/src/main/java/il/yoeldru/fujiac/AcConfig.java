@@ -18,6 +18,8 @@ public class AcConfig {
     public String devName = "";
     /** קוד IR (פורמט Broadlink, hex) של כפתור התצוגה בשלט המקורי - נלמד פעם אחת. */
     public String displayCode = "";
+    /** ברירת מחדל להדלקה (טמפרטורה, מצב, מאוורר, נדנוד) - null אם לא נקבעה (2026-12-27). */
+    public AcState defaults = null;
     /** מזהה המזגן בענן (endpointId) - אם מקושר, שולטים דרכו כשאין חיבור מקומי. */
     public String cloudDid = "";
     public int model = FujitsuIr.MODEL_ARRAH2E;
@@ -66,6 +68,7 @@ public class AcConfig {
             o.put("alwaysPower", alwaysPower); o.put("remoteId", remoteId); o.put("displayCode", displayCode);
             o.put("cloudDid", cloudDid);
             o.put("state", state.toJson());
+            if (defaults != null) o.put("defaults", defaults.toJson());
         } catch (Exception ignored) {}
         return o;
     }
@@ -84,6 +87,8 @@ public class AcConfig {
         a.alwaysPower = o.optBoolean("alwaysPower", false);
         a.remoteId = o.optInt("remoteId", 0);
         a.displayCode = o.optString("displayCode", "");
+        JSONObject df = o.optJSONObject("defaults");
+        if (df != null) a.defaults = AcState.fromJson(df);
         a.cloudDid = o.optString("cloudDid", "");
         a.state = AcState.fromJson(o.optJSONObject("state"));
         return a;

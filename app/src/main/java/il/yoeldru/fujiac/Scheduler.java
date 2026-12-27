@@ -128,8 +128,11 @@ public final class Scheduler {
             when = sb.toString().trim();
         }
         StringBuilder sb = new StringBuilder();
-        if (partOn(s, ON)) sb.append("🟢 ").append(time(s, ON)).append(" הדלקה ").append(s.optInt("temp")).append("° ")
-                .append(AcState.MODE_NAMES[Math.max(0, Math.min(4, s.optInt("mode")))]);
+        if (partOn(s, ON)) {
+            sb.append("🟢 ").append(time(s, ON)).append(" הדלקה ");
+            if (s.optBoolean("useDefaults", false)) sb.append("⭐ ברירת מחדל");
+            else sb.append(s.optInt("temp")).append("° ").append(AcState.MODE_NAMES[Math.max(0, Math.min(4, s.optInt("mode")))]);
+        }
         if (partOn(s, OFF)) {
             if (sb.length() > 0) sb.append("\n");
             sb.append("🔴 ").append(time(s, OFF)).append(" כיבוי");

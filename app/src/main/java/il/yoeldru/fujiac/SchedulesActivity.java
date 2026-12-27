@@ -702,26 +702,39 @@ public class SchedulesActivity extends Activity {
 
         onOpts.setVisibility(onOn[0] ? android.view.View.VISIBLE : android.view.View.GONE);
         onOpts.addView(Ui.label(this, "הגדרות ההדלקה"));
-        onOpts.addView(Ui.label(this, "טמפרטורה"));
+        // ⭐ ברירת המחדל של כל מזגן (2026-12-27) - בתזמון חדש מסומן מראש
+        android.widget.CheckBox useDef = new android.widget.CheckBox(this);
+        useDef.setText("⭐ ברירת המחדל של כל מזגן");
+        useDef.setTextSize(16);
+        useDef.setTextColor(Ui.TEXT);
+        useDef.setChecked(existing == null || s.optBoolean("useDefaults", false));
+        onOpts.addView(useDef);
+        onOpts.addView(Ui.text(this, "מזגן שלא נקבעה לו ברירת מחדל יקבל את ההגדרות שלמטה.", 12, Ui.MUTED, false));
+        LinearLayout manual = new LinearLayout(this);
+        manual.setOrientation(LinearLayout.VERTICAL);
+        onOpts.addView(manual);
+        useDef.setOnCheckedChangeListener((cb, on) -> manual.setAlpha(on ? 0.5f : 1f));
+        manual.setAlpha(useDef.isChecked() ? 0.5f : 1f);
+        manual.addView(Ui.label(this, "טמפרטורה"));
         NumberPicker np = new NumberPicker(this);
         np.setMinValue(16); np.setMaxValue(30);
         np.setValue(s.optInt("temp", 24));
-        onOpts.addView(np);
-        onOpts.addView(Ui.label(this, "מצב"));
+        manual.addView(np);
+        manual.addView(Ui.label(this, "מצב"));
         final int[] mode = {s.optInt("mode", 1)}, fan = {s.optInt("fan", 0)}, swing = {s.optInt("swing", 0)};
         Ui.Segmented ms = new Ui.Segmented(this, AcState.MODE_NAMES, i -> mode[0] = i);
         ms.select(mode[0]);
-        onOpts.addView(ms.view);
-        Ui.spacer(onOpts, 8);
-        onOpts.addView(Ui.label(this, "מאוורר"));
+        manual.addView(ms.view);
+        Ui.spacer(manual, 8);
+        manual.addView(Ui.label(this, "מאוורר"));
         Ui.Segmented fs = new Ui.Segmented(this, AcState.FAN_NAMES, i -> fan[0] = i);
         fs.select(fan[0]);
-        onOpts.addView(fs.view);
-        Ui.spacer(onOpts, 8);
-        onOpts.addView(Ui.label(this, "נדנוד תריסים"));
+        manual.addView(fs.view);
+        Ui.spacer(manual, 8);
+        manual.addView(Ui.label(this, "נדנוד תריסים"));
         Ui.Segmented ss = new Ui.Segmented(this, AcState.SWING_NAMES, i -> swing[0] = i);
         ss.select(swing[0]);
-        onOpts.addView(ss.view);
+        manual.addView(ss.view);
         v.addView(onOpts);
         Ui.spacer(v, 12);
 
@@ -744,6 +757,7 @@ public class SchedulesActivity extends Activity {
                         s.put("mode", mode[0]);
                         s.put("fan", fan[0]);
                         s.put("swing", swing[0]);
+                        s.put("useDefaults", useDef.isChecked());
                         s.put("enabled", true);
                         s.put("acId", acId[0]);
                         s.put("name", nameEt.getText().toString().trim());
