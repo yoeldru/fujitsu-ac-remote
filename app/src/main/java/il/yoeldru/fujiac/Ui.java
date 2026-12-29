@@ -186,4 +186,15 @@ public final class Ui {
             for (int i = 0; i < g.getChildCount(); i++) fitAll(g.getChildAt(i));
         }
     }
+
+    static boolean dark() { return BG != 0xFFF2F5F8; }
+
+    /** כלל קבוע (2026-12-29): כל מתג הפעלה - ירוק כשדולק, אפור כשכבוי. */
+    static void styleSwitch(android.widget.Switch sw) {
+        int[][] st = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new android.content.res.ColorStateList(st, new int[]{ON, 0xFFBDBDBD}));
+        sw.setTrackTintList(new android.content.res.ColorStateList(st, new int[]{(ON & 0x00FFFFFF) | 0x88000000, 0x66888888}));
+        sw.setScaleX(1.15f);
+        sw.setScaleY(1.15f);
+    }
 }

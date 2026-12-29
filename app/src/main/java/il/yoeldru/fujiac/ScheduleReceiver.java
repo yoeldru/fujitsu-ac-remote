@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-11-08 00:35 - חלק הדלקה / חלק כיבוי באותו תזמון
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-29 21:50 - טיימר נמחק אחרי ביצוע · 2026-11-08 00:35 - חלק הדלקה / חלק כיבוי באותו תזמון
 // מופעל בזמן התזמון: שולח את הפקודה למזגן וקובע את המועד הבא.
 // גם מופעל אחרי הפעלה מחדש של הטלפון כדי לשחזר את התזמונים.
 package il.yoeldru.fujiac;
@@ -60,6 +60,11 @@ public class ScheduleReceiver extends BroadcastReceiver {
             states.add(st.copy());
         }
 
+        // טיימר כיבוי מהיר - אחרי שבוצע נמחק מהרשימה (2026-12-29)
+        if (s.optBoolean("timer")) {
+            for (int i = a.length() - 1; i >= 0; i--) if (a.optJSONObject(i).optInt("id") == id) a.remove(i);
+            store.saveList(Store.SCHEDULES, a);
+        } else
         // תזמון חד-פעמי מתבטל; קבוע נקבע מחדש
         try {
             if (s.optInt("days") == 0) {
@@ -70,7 +75,7 @@ public class ScheduleReceiver extends BroadcastReceiver {
             }
             store.saveList(Store.SCHEDULES, a);
         } catch (Exception ignored) {}
-        Scheduler.apply(c, s);
+        if (!s.optBoolean("timer")) Scheduler.apply(c, s);
 
         PendingResult pr = goAsync();
         new Thread(() -> {

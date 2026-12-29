@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-27 22:20 - מסך נקי ומרווח · 2026-12-26 18:40 - כיווץ קבוצות + הזזת תזמונים למעלה/למטה
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-29 21:50 - צבעים חמים, מתגים ירוקים, יעד לטיימר · 2026-12-27 22:20 - מסך נקי ומרווח · 2026-12-26 18:40 - כיווץ קבוצות + הזזת תזמונים למעלה/למטה
 // מסך תזמונים: הדלקה/כיבוי בשעה קבועה בימים נבחרים, קבוצות תזמונים, תזכורת שבת/חג וטיימר כיבוי מהיר.
 package il.yoeldru.fujiac;
 
@@ -30,18 +30,38 @@ public class SchedulesActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         store = new Store(this);
+        initWarm();
+        // ניקוי טיימרים ישנים שכבר בוצעו (לפני שהם נמחקו אוטומטית)
+        JSONArray all0 = store.list(Store.SCHEDULES);
+        for (int i = all0.length() - 1; i >= 0; i--) {
+            JSONObject x = all0.optJSONObject(i);
+            if (x.optBoolean("timer") && !x.optBoolean("enabled", true)) all0.remove(i);
+        }
+        store.saveList(Store.SCHEDULES, all0);
         LinearLayout col = Ui.screen(this);
+        ((android.view.View) col.getParent()).setBackgroundColor(W_BG);
+        getWindow().setStatusBarColor(W_BG);
+        getWindow().setNavigationBarColor(W_BG);
         col.addView(Ui.text(this, "⏰ תזמונים", 22, Ui.TEXT, true));
         Ui.spacer(col, 14);
 
-        LinearLayout timer = Ui.card(this);
-        timer.addView(Ui.label(this, "⏱️ כיבוי בעוד…"));
+        LinearLayout timer = wcard();
+        timer.addView(Ui.label(this, "⏱️ כיבוי אוטומטי בעוד…"));
+        // על איזה מזגן? ברירת מחדל: מה שנבחר במסך הראשי (2026-12-29)
+        timerAcId = store.current().id;
+        timerGroupId = store.currentGroup();
+        timerTargetBtn = wsoft("");
+        timerTargetBtn.setTextSize(15);
+        timerTargetBtn.setOnClickListener(v -> pickTimerTarget());
+        timer.addView(timerTargetBtn, new LinearLayout.LayoutParams(-1, -2));
+        updateTimerTarget();
+        Ui.spacer(timer, 8);
         LinearLayout tr = Ui.row(this);
         int[] mins = {30, 60, 90, 120, 180};
         String[] labels = {"½ שעה", "שעה", "1.5 ש׳", "שעתיים", "3 ש׳"};
         for (int k = 0; k < mins.length; k++) {
             final int m = mins[k];
-            Button btn = Ui.soft(this, labels[k]);
+            Button btn = wsoft(labels[k]);
             btn.setTextSize(12.5f);
             btn.setOnClickListener(v -> offTimer(m));
             Ui.addWeighted(tr, btn, 3);
@@ -49,11 +69,11 @@ public class SchedulesActivity extends Activity {
         timer.addView(tr);
         col.addView(timer);
 
-        holyCard = Ui.card(this);
+        holyCard = wcard();
         col.addView(holyCard);
         renderHoly();
 
-        Button add = Ui.primary(this, "＋ תזמון חדש");
+        Button add = wprimary("＋ תזמון חדש");
         add.setOnClickListener(v -> editDialog());
         col.addView(add, new LinearLayout.LayoutParams(-1, -2));
         Ui.spacer(col, 18);
@@ -79,6 +99,39 @@ public class SchedulesActivity extends Activity {
         }
     }
 
+    private int timerAcId, timerGroupId;
+    private Button timerTargetBtn;
+
+    private String timerTargetName() {
+        JSONObject g = timerGroupId != 0 ? store.group(timerGroupId) : null;
+        if (g != null) return "👥 " + g.optString("name");
+        AcConfig a = store.ac(timerAcId);
+        return a != null ? a.name : "מזגן";
+    }
+
+    private void updateTimerTarget() {
+        timerTargetBtn.setText("על: " + timerTargetName() + "  ▾");
+    }
+
+    private void pickTimerTarget() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.List<int[]> ids = new java.util.ArrayList<>();
+        for (AcConfig a : store.acs()) { names.add(a.name); ids.add(new int[]{a.id, 0}); }
+        JSONArray gs = store.groups();
+        for (int i = 0; i < gs.length(); i++) {
+            JSONObject g = gs.optJSONObject(i);
+            names.add("👥 " + g.optString("name"));
+            ids.add(new int[]{store.acs().get(0).id, g.optInt("id")});
+        }
+        new AlertDialog.Builder(this).setTitle("לכבות את…")
+                .setItems(names.toArray(new String[0]), (d, w) -> {
+                    timerAcId = ids.get(w)[0];
+                    timerGroupId = ids.get(w)[1];
+                    updateTimerTarget();
+                    Ui.fitTwoLines(timerTargetBtn);
+                }).show();
+    }
+
     private void offTimer(int minutes) {
         Calendar c = Calendar.getInstance();
         c.add(Calendar.MINUTE, minutes);
@@ -92,12 +145,34 @@ public class SchedulesActivity extends Activity {
             s.put("offMinute", c.get(Calendar.MINUTE));
             s.put("days", 0);
             s.put("timer", true);
-            s.put("acId", store.current().id);
-            s.put("groupId", store.currentGroup());
+            s.put("acId", timerAcId);
+            s.put("groupId", timerGroupId);
             save(s);
             Toast.makeText(this, String.format(targetName(s) + " יכובה ב-%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)),
                     Toast.LENGTH_LONG).show();
         } catch (Exception ignored) {}
+    }
+
+    // ===== צבעים חמים לעמוד התזמונים (2026-12-29) =====
+    private static int W_ACCENT, W_SOFT, W_TEXT, W_CARD, W_BG;
+
+    private void initWarm() {
+        boolean d = Ui.dark();
+        W_ACCENT = d ? 0xFFFFA45C : 0xFFD9772B;   // כתום-ענבר
+        W_SOFT = d ? 0xFF3D2A1C : 0xFFFCE9D8;     // אפרסק
+        W_TEXT = d ? 0xFFFFC79A : 0xFF8A4416;     // חום חם לטקסט על אפרסק
+        W_CARD = d ? Ui.CARD : 0xFFFFFBF6;        // שמנת
+        W_BG = d ? Ui.BG : 0xFFF8EFE4;            // רקע חם
+    }
+
+    private Button wsoft(String t) { return Ui.button(this, t, W_SOFT, W_TEXT); }
+
+    private Button wprimary(String t) { return Ui.button(this, t, W_ACCENT, 0xFFFFFFFF); }
+
+    private LinearLayout wcard() {
+        LinearLayout c = Ui.card(this);
+        c.setBackground(Ui.round(W_CARD, Ui.dp(this, 18)));
+        return c;
     }
 
     private String targetName(JSONObject s) {
@@ -161,21 +236,17 @@ public class SchedulesActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         int p = Ui.dp(this, 10);
         box.setPadding(p + Ui.dp(this, 4), p, p + Ui.dp(this, 4), p);
-        box.setBackground(Ui.round(anyOn ? Ui.ACCENT : Ui.ACCENT_SOFT, Ui.dp(this, 14)));
+        box.setBackground(Ui.round(anyOn ? W_ACCENT : W_SOFT, Ui.dp(this, 14)));
         LinearLayout r = Ui.row(this);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
-        int fg = anyOn ? 0xFFFFFFFF : Ui.ACCENT;
+        int fg = anyOn ? 0xFFFFFFFF : W_TEXT;
         texts.addView(Ui.text(this, (collapsed ? "◀  " : "▼  ") + g, 17, fg, true));
         texts.addView(Ui.text(this, active + "/" + members.size() + " פעילים" + (anyOn ? "" : " · מבוטלת"), 12, fg, false));
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch sw = new Switch(this);
+        Ui.styleSwitch(sw);   // ירוק = פעיל, אפור = כבוי
         sw.setChecked(anyOn);
-        // מתג בולט על הרקע הכחול: עיגול לבן, מסילה לבנה-שקופה (2026-12-29)
-        sw.setThumbTintList(android.content.res.ColorStateList.valueOf(anyOn ? 0xFFFFFFFF : Ui.MUTED));
-        sw.setTrackTintList(android.content.res.ColorStateList.valueOf(anyOn ? 0x99FFFFFF : 0x55888888));
-        sw.setScaleX(1.25f);
-        sw.setScaleY(1.25f);
         sw.setOnCheckedChangeListener((v, on) -> {
             int n = SchedGroups.setEnabled(this, g, on);
             Toast.makeText(this, (on ? "✅ הופעלו " : "⛔ בוטלו ") + n + " תזמונים בקבוצה \"" + g + "\"", Toast.LENGTH_SHORT).show();
@@ -227,7 +298,7 @@ public class SchedulesActivity extends Activity {
     }
 
     private android.view.View scheduleCard(JSONObject s, boolean inGroup, boolean canUp, boolean canDown) {
-        LinearLayout card = Ui.card(this);
+        LinearLayout card = wcard();
         int cp = Ui.dp(this, 12);
         card.setPadding(cp + Ui.dp(this, 2), cp, cp + Ui.dp(this, 2), cp);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
@@ -239,9 +310,10 @@ public class SchedulesActivity extends Activity {
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         String nm = s.optString("name", "").trim();
+        if (nm.isEmpty() && s.optBoolean("timer")) nm = "⏱️ טיימר כיבוי – " + targetName(s);
         if (!nm.isEmpty()) {
             // כותרת בולטת: מודגשת, גדולה ובצבע הדגשה
-            TextView title = Ui.text(this, nm, 16.5f, en ? Ui.ACCENT : Ui.MUTED, true);
+            TextView title = Ui.text(this, nm, 16.5f, en ? W_ACCENT : Ui.MUTED, true);
             title.setPadding(0, 0, 0, Ui.dp(this, 2));
             texts.addView(title);
         }
@@ -250,6 +322,7 @@ public class SchedulesActivity extends Activity {
         texts.addView(t);
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch sw = new Switch(this);
+        Ui.styleSwitch(sw);   // ירוק = פעיל, אפור = כבוי
         sw.setChecked(en);
         sw.setOnCheckedChangeListener((v, on) -> {
             try { s.put("enabled", on); s.remove("done_on"); s.remove("done_off"); } catch (Exception ignored) {}
@@ -259,7 +332,7 @@ public class SchedulesActivity extends Activity {
         // חיצים להזזה למעלה / למטה בתוך אותה קבוצה
         LinearLayout arrows = new LinearLayout(this);
         arrows.setOrientation(LinearLayout.VERTICAL);
-        Button up = Ui.soft(this, "▲"), down = Ui.soft(this, "▼");
+        Button up = wsoft("▲"), down = wsoft("▼");
         for (Button b2 : new Button[]{up, down}) {
             b2.setTextSize(14);
             b2.setPadding(0, 0, 0, 0);
@@ -353,6 +426,7 @@ public class SchedulesActivity extends Activity {
         texts.addView(Ui.text(this, sub, 13, Ui.MUTED, false));
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch sw = new Switch(this);
+        Ui.styleSwitch(sw);   // ירוק = פעיל, אפור = כבוי
         sw.setChecked(cfg.enabled);
         sw.setOnCheckedChangeListener((v, on) -> {
             HolyReminder.Cfg c2 = HolyReminder.load(this);
@@ -393,7 +467,7 @@ public class SchedulesActivity extends Activity {
         final int[] tm = {cfg.hour, cfg.minute};
         LinearLayout tr = Ui.row(this);
         tr.addView(Ui.text(this, "שעת התזכורת", 16, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
-        Button tb = Ui.soft(this, fmt(tm));
+        Button tb = wsoft(fmt(tm));
         tb.setTextSize(18);
         tb.setOnClickListener(x -> pickTime(tm, tb));
         tr.addView(tb);
@@ -445,14 +519,14 @@ public class SchedulesActivity extends Activity {
                 String txt = (ymd.length == 3 ? Integer.parseInt(ymd[2]) + "/" + Integer.parseInt(ymd[1]) + "/" + ymd[0] : e.optString("date"))
                         + String.format(" %02d:%02d", e.optInt("hour"), e.optInt("minute")) + (lbl.isEmpty() ? "" : " · " + lbl);
                 row.addView(Ui.text(this, "📅 " + txt, 15, Ui.TEXT, false), new LinearLayout.LayoutParams(0, -2, 1f));
-                Button del = Ui.soft(this, "✕");
+                Button del = wsoft("✕");
                 del.setOnClickListener(x -> { extra.remove(idx); paint[0].run(); });
                 row.addView(del);
                 exList.addView(row);
             }
         };
         paint[0].run();
-        Button addEx = Ui.soft(this, "＋ הוסף תאריך");
+        Button addEx = wsoft("＋ הוסף תאריך");
         addEx.setOnClickListener(x -> {
             Calendar now = Calendar.getInstance();
             new android.app.DatePickerDialog(this, (dp, y, m, d) -> {
@@ -477,14 +551,14 @@ public class SchedulesActivity extends Activity {
         v.addView(addEx, new LinearLayout.LayoutParams(-1, -2));
         Ui.spacer(v, 10);
 
-        Button test = Ui.soft(this, "🔔 שלח התראת בדיקה עכשיו");
+        Button test = wsoft("🔔 שלח התראת בדיקה עכשיו");
         test.setOnClickListener(x -> {
             askNotifPermission();
             HolyReminder.Occ n = HolyReminder.next(this);
             HolyReminder.show(this, n != null ? n.title : "🕯️ בדיקת תזכורת", "בדיקה: כך תיראה התזכורת לפני שבת וחג.");
         });
         v.addView(test, new LinearLayout.LayoutParams(-1, -2));
-        Button refresh = Ui.soft(this, "🔄 רענן לוח חגים מ-Hebcal");
+        Button refresh = wsoft("🔄 רענן לוח חגים מ-Hebcal");
         refresh.setOnClickListener(x -> {
             Toast.makeText(this, "מוריד לוח חגים…", Toast.LENGTH_SHORT).show();
             new Thread(() -> {
@@ -595,7 +669,7 @@ public class SchedulesActivity extends Activity {
                     v.addView(chips, rl2);
                 }
                 final String g = opts.get(i);
-                Button chip = Ui.soft(this, g.isEmpty() ? "בלי קבוצה" : "📁 " + g);
+                Button chip = wsoft(g.isEmpty() ? "בלי קבוצה" : "📁 " + g);
                 chip.setTextSize(13);
                 Ui.fitTwoLines(chip);   // שם ארוך: 2 שורות וכתב קטן יותר, בלי "…"
                 chip.setOnClickListener(x -> grpEt.setText(g));
@@ -654,7 +728,7 @@ public class SchedulesActivity extends Activity {
         onCb.setTextColor(Ui.TEXT);
         onCb.setTextSize(16);
         onCb.setChecked(onOn[0]);
-        Button onTime = Ui.soft(this, fmt(onT));
+        Button onTime = wsoft(fmt(onT));
         onTime.setTextSize(18);
         onTime.setOnClickListener(x -> pickTime(onT, onTime));
         onRow.addView(onCb, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -667,7 +741,7 @@ public class SchedulesActivity extends Activity {
         offCb.setTextColor(Ui.TEXT);
         offCb.setTextSize(16);
         offCb.setChecked(offOn[0]);
-        Button offTime = Ui.soft(this, fmt(offT));
+        Button offTime = wsoft(fmt(offT));
         offTime.setTextSize(18);
         offTime.setOnClickListener(x -> pickTime(offT, offTime));
         offRow.addView(offCb, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -697,7 +771,7 @@ public class SchedulesActivity extends Activity {
         Button[] db = new Button[7];
         for (int i = 0; i < 7; i++) {
             final int d = i;
-            db[i] = Ui.soft(this, Scheduler.DAY_NAMES[i]);
+            db[i] = wsoft(Scheduler.DAY_NAMES[i]);
             db[i].setPadding(0, 0, 0, 0);
             db[i].setOnClickListener(x -> { days[0] ^= (1 << d); paintDays(db, days[0]); });
             Ui.addWeighted(dr, db[i], 2);
@@ -786,8 +860,8 @@ public class SchedulesActivity extends Activity {
     private void paintDays(Button[] db, int days) {
         for (int i = 0; i < 7; i++) {
             boolean on = (days & (1 << i)) != 0;
-            db[i].setBackground(Ui.round(on ? Ui.ACCENT : Ui.ACCENT_SOFT, Ui.dp(this, 10)));
-            db[i].setTextColor(on ? 0xFFFFFFFF : Ui.ACCENT);
+            db[i].setBackground(Ui.round(on ? W_ACCENT : W_SOFT, Ui.dp(this, 10)));
+            db[i].setTextColor(on ? 0xFFFFFFFF : W_ACCENT);
         }
     }
 }
