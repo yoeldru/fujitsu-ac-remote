@@ -95,6 +95,7 @@ public class SettingsActivity extends Activity {
 
         // --- חשבון ענן ---
         root.addView(cloudCard());
+        root.addView(homeServerCard());
 
         // --- קבוצות ---
         if (all.size() > 1) {
@@ -358,6 +359,64 @@ public class SettingsActivity extends Activity {
     }
 
     // ---------- חשבון ענן ----------
+
+    /** שרת הבית במחשב הנייח: כתובת, שליחת הגדרות, הרצת התזמונים מהמחשב, פתיחת דף הניהול. (2026-12-29) */
+    private LinearLayout homeServerCard() {
+        LinearLayout c = Ui.card(this);
+        c.addView(Ui.label(this, "🖥️ שרת הבית (המחשב הנייח)"));
+        c.addView(Ui.text(this, "שליטה במזגנים ובתזמונים גם מהדפדפן, והתזמונים רצים מהמחשב – גם כשאף טלפון לא בבית.", 12.5f, Ui.MUTED, false));
+        Ui.spacer(c, 8);
+        android.widget.EditText url = new android.widget.EditText(this);
+        url.setText(store.serverUrl());
+        url.setTextColor(Ui.TEXT);
+        url.setSingleLine(true);
+        url.setTextDirection(android.view.View.TEXT_DIRECTION_LTR);
+        c.addView(url);
+        Ui.spacer(c, 6);
+        Button push = Ui.primary(this, "📤 שלח את כל ההגדרות למחשב");
+        push.setOnClickListener(v -> {
+            store.setServerUrl(url.getText().toString());
+            msg("שולח למחשב…");
+            HomeLink.pushAll(this, err -> {
+                msg(err == null ? "✓ ההגדרות נשלחו למחשב" : "✗ " + err);
+                Toast.makeText(this, err == null ? "✓ ההגדרות נשלחו למחשב" : "✗ " + err, Toast.LENGTH_LONG).show();
+            });
+        });
+        c.addView(push, new LinearLayout.LayoutParams(-1, -2));
+        Ui.spacer(c, 8);
+        LinearLayout r = Ui.row(this);
+        r.addView(Ui.text(this, "⏰ התזמונים רצים במחשב", 15, Ui.TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        android.widget.Switch sw = new android.widget.Switch(this);
+        Ui.styleSwitch(sw);
+        sw.setChecked(store.serverMode());
+        sw.setOnCheckedChangeListener((v, on) -> {
+            store.setServerUrl(url.getText().toString());
+            if (on) {
+                // קודם שולחים הכול למחשב, ורק אם הצליח - מפסיקים להריץ בטלפון
+                msg("שולח למחשב…");
+                HomeLink.pushAll(this, err -> {
+                    if (err != null) { msg("✗ " + err); sw.setChecked(false); return; }
+                    store.setServerMode(true);
+                    Scheduler.applyAll(this);
+                    msg("✓ מעכשיו התזמונים רצים במחשב");
+                });
+            } else {
+                store.setServerMode(false);
+                Scheduler.applyAll(this);
+                msg("התזמונים חזרו לרוץ מהטלפון");
+            }
+        });
+        r.addView(sw);
+        c.addView(r);
+        Ui.spacer(c, 8);
+        Button open = Ui.soft(this, "🌐 פתח את דף הניהול");
+        open.setOnClickListener(v -> {
+            store.setServerUrl(url.getText().toString());
+            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(store.serverUrl())));
+        });
+        c.addView(open, new LinearLayout.LayoutParams(-1, -2));
+        return c;
+    }
 
     private LinearLayout cloudCard() {
         LinearLayout c = Ui.card(this);

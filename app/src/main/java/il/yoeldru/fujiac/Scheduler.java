@@ -79,6 +79,8 @@ public final class Scheduler {
 
     public static void apply(Context c, JSONObject s) {
         normalize(s);
+        // התזמונים רצים בשרת הבית - הטלפון לא קובע התראות (כדי שלא יופעלו פעמיים)
+        if (new Store(c).serverMode()) { cancel(c, s.optInt("id")); return; }
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         int id = s.optInt("id");
         cancel(c, id);

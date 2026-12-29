@@ -82,6 +82,8 @@ public class SchedulesActivity extends Activity {
         list.setOrientation(LinearLayout.VERTICAL);
         col.addView(list);
         render();
+        // שרת הבית: משיכת תזמונים ששונו מהמחשב
+        HomeLink.pull(this, err -> { if (err == null && !isFinishing()) render(); });
         Ui.fitAll(timer);
         checkExactPermission();
     }

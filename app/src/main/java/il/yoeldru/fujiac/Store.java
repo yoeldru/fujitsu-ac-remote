@@ -20,7 +20,10 @@ public class Store {
     private static final String ACS = "acs";
     public static final String GROUPS = "groups";
 
+    private final Context ctx;
+
     public Store(Context c) {
+        ctx = c.getApplicationContext();
         p = c.getApplicationContext().getSharedPreferences("fujiac", Context.MODE_PRIVATE);
         Remote.appContext = c.getApplicationContext();
         if (!p.contains(ACS)) {
@@ -151,7 +154,18 @@ public class Store {
         try { return new JSONArray(p.getString(key, "[]")); }
         catch (Exception e) { return new JSONArray(); }
     }
-    public void saveList(String key, JSONArray a) { p.edit().putString(key, a.toString()).apply(); }
+    public void saveList(String key, JSONArray a) {
+        p.edit().putString(key, a.toString()).apply();
+        if (SCHEDULES.equals(key)) HomeLink.pushSchedules(ctx);   // שרת הבית: סנכרון אוטומטי
+    }
+
+    // ----- שרת הבית במחשב (2026-12-29) -----
+    public String serverUrl() { return p.getString("server_url", "http://100.108.23.92:8080"); }
+    public void setServerUrl(String u) { p.edit().putString("server_url", u.trim()).apply(); }
+    /** true = התזמונים רצים במחשב, והטלפון לא מריץ אותם בעצמו. */
+    public boolean serverMode() { return p.getBoolean("server_mode", false); }
+    public void setServerMode(boolean on) { p.edit().putBoolean("server_mode", on).apply(); }
+    public void bumpNextId(int min) { if (p.getInt("next_id", 1) < min) p.edit().putInt("next_id", min).apply(); }
 
     // ----- חשבון ענן (טורנדו / AC Freedom) -----
     public String cloudUser() { return p.getString("cloud_user", ""); }

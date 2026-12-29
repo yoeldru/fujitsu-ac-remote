@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<!-- נכתב: 2026-12-29 22:35 (שעון ישראל) - דף הניהול של שרת הבית למזגנים -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מזגני הבית</title>
+<meta property="og:title" content="מזגני הבית">
+<meta property="og:description" content="שליטה במזגנים ובתזמונים מהמחשב">
+<style>
+:root{--bg:#f6efe6;--card:#fffbf6;--text:#2d2520;--muted:#86786c;--accent:#d9772b;--soft:#fce9d8;--softText:#8a4416;--on:#1f9d55;--off:#d64545;--line:#eadccd}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1714;--card:#262019;--text:#f3ebe3;--muted:#a89a8c;--accent:#ffa45c;--soft:#3d2a1c;--softText:#ffc79a;--line:#3a2f25}}
+*{box-sizing:border-box}
+html,body{margin:0;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:system-ui,"Segoe UI",Arial,sans-serif;font-size:16px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:4px 0 2px}
+h2{font-size:19px;margin:22px 0 10px}
+.sub{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{min-width:0}
+.grow{flex:1}
+button,select,input{font:inherit;color:inherit}
+button{border:0;border-radius:12px;padding:10px 12px;background:var(--soft);color:var(--softText);font-weight:600;cursor:pointer;line-height:1.2;white-space:normal;word-break:break-word}
+button:active{transform:scale(.98)}
+button.on{background:var(--on);color:#fff}
+button.off{background:var(--off);color:#fff}
+button.primary{background:var(--accent);color:#fff}
+button.small{padding:7px 10px;font-size:13px}
+select,input[type=text],input[type=time],input[type=number]{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;max-width:100%}
+.name{font-weight:700;font-size:18px}
+.pill{font-size:12px;padding:3px 9px;border-radius:20px;background:#ddd;color:#555}
+.pill.lit{background:#d9f5e4;color:#166b3b}
+.screen{background:#101418;border-radius:12px;padding:10px;text-align:center;min-width:96px}
+.screen b{display:block;font-size:30px;color:#5ce1ff;letter-spacing:1px}
+.screen.heat b{color:#ffb45c}
+.screen.dim b{color:#3a424a}
+.temp{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0}
+.temp button{width:52px;height:52px;font-size:24px;padding:0}
+.temp span{font-size:44px;font-weight:700;min-width:96px;text-align:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.two select{width:100%}
+/* מתג: ירוק = פעיל, אפור = כבוי */
+.sw{position:relative;width:50px;height:28px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#bdbdbd;border-radius:20px;transition:.2s;cursor:pointer}
+.sw span:before{content:"";position:absolute;width:22px;height:22px;right:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--on)}
+.sw input:checked+span:before{transform:translateX(-22px)}
+.sched{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.sched:first-child{border-top:0}
+.sched .t{font-weight:700;color:var(--accent)}
+.sched .d{font-size:13.5px;color:var(--muted)}
+.gh{display:flex;align-items:center;gap:10px;background:var(--soft);color:var(--softText);border-radius:14px;padding:10px 12px;margin:14px 0 6px}
+.gh b{font-size:17px}
+.days{display:flex;gap:5px;flex-wrap:wrap}
+.days button{padding:7px 0;width:38px}
+.days button.sel{background:var(--accent);color:#fff}
+.form{display:none}
+.form.open{display:block}
+.toast{position:fixed;bottom:16px;left:16px;right:16px;max-width:560px;margin:auto;background:#2d2520;color:#fff;padding:12px 14px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+pre{white-space:pre-wrap;font-size:12.5px;color:var(--muted);max-height:260px;overflow:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row"><div class="grow"><h1>🏠 מזגני הבית</h1><div class="sub" id="sub">מתחבר…</div></div>
+    <button class="small" onclick="load()">🔄 רענון</button></div>
+
+  <h2>המזגנים</h2>
+  <div class="grid" id="acs"></div>
+
+  <div id="groupsBox"><h2>קבוצות</h2><div class="grid" id="groups"></div></div>
+
+  <div class="row" style="margin-top:22px"><h2 class="grow" style="margin:0">⏰ תזמונים</h2>
+    <button class="primary" onclick="editSched(null)">＋ תזמון חדש</button></div>
+  <div class="sub">התזמונים רצים מהמחשב הזה – גם כשאף טלפון לא בבית.</div>
+  <div class="card form" id="form" style="margin-top:10px"></div>
+  <div class="card" id="scheds" style="margin-top:10px"></div>
+
+  <h2>📜 יומן</h2>
+  <div class="card"><pre id="log"></pre></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const MODES=["אוטומטי","קירור","ייבוש","מאוורר","חימום"],MI=["🔄","❄️","💧","🌀","☀️"];
+const FANS=["אוטומטי","חזק","בינוני","חלש","שקט"],SW=["קבוע","למעלה-למטה","לצדדים","הכל"];
+const DAYS=["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ש׳"];
+let D={acs:[],groups:[],schedules:[]};const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),3500)}
+async function api(path,body,method){const r=await fetch(path,{method:method||(body?"POST":"GET"),headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok||j.ok===false)throw new Error(j.error||"שגיאה");return j}
+async function load(){try{D=await api("/api/data");document.getElementById("sub").textContent="מחובר · "+D.acs.length+" מזגנים · "+new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"});render();loadLog()}catch(e){document.getElementById("sub").textContent="✗ אין חיבור לשרת: "+e.message}}
+async function loadLog(){try{const j=await api("/api/log");document.getElementById("log").textContent=j.log.join("\n")}catch(e){}}
+function opts(arr,sel,icons){return arr.map((n,i)=>`<option value="${i}" ${i==sel?"selected":""}>${icons?icons[i]+" ":""}${n}</option>`).join("")}
+function render(){
+ const A=document.getElementById("acs");
+ A.innerHTML=D.acs.map(a=>{const s=a.state,lit=s.power&&s.display!==false;
+  return `<div class="card" id="ac${a.id}">
+   <div class="row"><span class="name grow">${esc(a.name)}</span><span class="pill ${s.power?"lit":""}">${s.power?"🟢 דולק":"⚪ כבוי"}</span>
+    ${a.wifi?`<button class="small" onclick="act(${a.id},'refresh')">🔄</button>`:""}</div>
+   <div class="row" style="margin-top:10px">
+    <div class="screen ${s.mode==4?"heat":""} ${lit?"":"dim"}"><b>${!s.power?"OFF":lit?s.temp+"°":"· · ·"}</b>${lit?MI[s.mode]:""}</div>
+    <div class="grow sub">${MI[s.mode]} ${MODES[s.mode]} · מאוורר ${FANS[s.fan]}<br>נדנוד: ${SW[s.swing]}<br>${s.display!==false?"💡 תצוגה דולקת":"🌑 תצוגה כבויה"}</div></div>
+   <div class="temp"><button onclick="tmp(${a.id},1)">+</button><span id="t${a.id}">${s.temp}°</span><button onclick="tmp(${a.id},-1)">−</button></div>
+   <div class="two"><button class="on" onclick="power(${a.id},true)">הדלק</button><button class="off" onclick="power(${a.id},false)">כבה</button></div>
+   <div class="two"><div><label class="f">מצב</label><select onchange="setf(${a.id},'mode',this.value)">${opts(MODES,s.mode,MI)}</select></div>
+    <div><label class="f">מאוורר</label><select onchange="setf(${a.id},'fan',this.value)">${opts(FANS,s.fan)}</select></div></div>
+   <div class="two"><div><label class="f">נדנוד</label><select onchange="setf(${a.id},'swing',this.value)">${opts(SW,s.swing)}</select></div>
+    <div><label class="f">&nbsp;</label><button style="width:100%" onclick="cmd(${a.id},'display')">💡 תצוגה</button></div></div>
+   <div class="two">${a.hasDefaults?`<button onclick="defaults(${a.id})">⭐ ברירת מחדל (${a.defaults.temp}°)</button>`:`<span></span>`}
+    <button onclick="more(${a.id})">עוד…</button></div>
+  </div>`}).join("");
+ const G=document.getElementById("groups");document.getElementById("groupsBox").style.display=D.groups.length?"":"none";
+ G.innerHTML=D.groups.map(g=>{const ms=D.acs.filter(a=>(g.acs||[]).includes(a.id));const on=ms.some(a=>a.state.power);
+  return `<div class="card"><div class="row"><span class="name grow">👥 ${esc(g.name)}</span><span class="pill ${on?"lit":""}">${on?"🟢 חלק דולקים":"⚪ כבויים"}</span></div>
+  <div class="sub" style="margin:6px 0">${ms.map(a=>esc(a.name)).join(" · ")}</div>
+  <div class="two"><button class="on" onclick="gapply(${g.id},true)">הדלק (ברירת מחדל)</button><button class="off" onclick="gapply(${g.id},false)">כבה הכל</button></div></div>`}).join("");
+ renderScheds();
+}
+function acById(id){return D.acs.find(a=>a.id==id)}
+let pend={};
+function tmp(id,d){const a=acById(id);a.state.temp=Math.max(16,Math.min(30,a.state.temp+d));document.getElementById("t"+id).textContent=a.state.temp+"°";clearTimeout(pend[id]);pend[id]=setTimeout(()=>send(id),900)}
+function setf(id,f,v){acById(id).state[f]=+v;send(id)}
+async function send(id){const a=acById(id);if(!a.state.power){toast("השינוי יישלח בהדלקה");return}try{await api(`/api/ac/${id}/apply`,{state:a.state});toast("✓ נשלח ל"+a.name);load()}catch(e){toast("✗ "+e.message)}}
+async function power(id,on){const a=acById(id);const s=Object.assign({},a.state,{power:on});try{await api(`/api/ac/${id}/apply`,{state:s,turnOn:on,useDefaults:on&&!a.state.power&&a.hasDefaults});toast((on?"✓ הודלק: ":"✓ כובה: ")+a.name);load()}catch(e){toast("✗ "+e.message)}}
+async function defaults(id){try{await api(`/api/ac/${id}/apply`,{useDefaults:true,turnOn:true,state:acById(id).state});toast("✓ הודלק בברירת המחדל");load()}catch(e){toast("✗ "+e.message)}}
+async function cmd(id,c){try{await api(`/api/ac/${id}/cmd`,{cmd:c});toast("✓ נשלח");load()}catch(e){toast("✗ "+e.message)}}
+async function act(id,a){try{await api(`/api/ac/${id}/${a}`,{});load()}catch(e){toast("✗ "+e.message)}}
+function more(id){const c=prompt("פקודה:\n1 – אקונומי\n2 – עוצמתי\n3 – תריס למעלה/למטה (צעד)\n4 – תריס לצדדים (צעד)");const m={1:"econo",2:"powerful",3:"vert",4:"horiz"}[c];if(m)cmd(id,m)}
+async function gapply(gid,on){try{const j=await api(`/api/group/${gid}/apply`,{state:{power:on,temp:24,mode:1,fan:0,swing:0},useDefaults:on});toast(on?"✓ הקבוצה הודלקה":"✓ הקבוצה כובתה");load()}catch(e){toast("✗ "+e.message)}}
+/* ===== תזמונים ===== */
+function target(s){if(s.groupId){const g=D.groups.find(g=>g.id==s.groupId);if(g)return"👥 "+g.name}const a=acById(s.acId);return a?a.name:"מזגן"}
+function hm(h,m){return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")}
+function desc(s){const p=[];if(s.onOn)p.push("🟢 "+hm(s.onHour,s.onMinute)+" הדלקה "+(s.useDefaults?"⭐ ברירת מחדל":s.temp+"° "+MODES[s.mode||0]));if(s.offOn)p.push("🔴 "+hm(s.offHour,s.offMinute)+" כיבוי");
+ const d=s.days||0;const days=d==0?"פעם אחת":d==127?"כל יום":DAYS.filter((x,i)=>d&(1<<i)).join(" ");return p.join(" · ")+" · "+days+" · "+target(s)}
+function renderScheds(){const S=D.schedules||[];const box=document.getElementById("scheds");if(!S.length){box.innerHTML='<div class="sub">אין תזמונים עדיין.</div>';return}
+ const groups=[...new Set(S.map(s=>(s.sgroup||"").trim()).filter(Boolean))];let h="";
+ for(const g of groups){const ms=S.filter(s=>(s.sgroup||"").trim()==g);const on=ms.some(s=>s.enabled!==false);
+  h+=`<div class="gh"><b class="grow">📁 ${esc(g)}</b><span class="sub">${ms.filter(s=>s.enabled!==false).length}/${ms.length}</span>${sw(on,`groupToggle('${esc(g)}',this.checked)`)}</div>`+ms.map(row).join("")}
+ const loose=S.filter(s=>!(s.sgroup||"").trim());if(groups.length&&loose.length)h+='<div class="gh"><b>ללא קבוצה</b></div>';h+=loose.map(row).join("");box.innerHTML=h}
+function sw(on,js){return `<label class="sw"><input type="checkbox" ${on?"checked":""} onchange="${js}"><span></span></label>`}
+function row(s){const t=s.name||(s.timer?"⏱️ טיימר כיבוי – "+target(s):"");return `<div class="sched"><div class="grow">${t?`<div class="t">${esc(t)}</div>`:""}<div class="d">${esc(desc(s))}</div></div>
+ <button class="small" onclick="editSched(${s.id})">✏️</button><button class="small" onclick="delSched(${s.id})">🗑️</button>${sw(s.enabled!==false,`toggleSched(${s.id},this.checked)`)}</div>`}
+async function saveScheds(){try{await api("/api/schedules",{schedules:D.schedules},"PUT");toast("✓ נשמר");load()}catch(e){toast("✗ "+e.message)}}
+function toggleSched(id,on){const s=D.schedules.find(s=>s.id==id);s.enabled=on;delete s.done_on;delete s.done_off;saveScheds()}
+function groupToggle(g,on){D.schedules.filter(s=>(s.sgroup||"").trim()==g).forEach(s=>{s.enabled=on;delete s.done_on;delete s.done_off});saveScheds()}
+function delSched(id){if(!confirm("למחוק את התזמון?"))return;D.schedules=D.schedules.filter(s=>s.id!=id);saveScheds()}
+function editSched(id){const s=id?JSON.parse(JSON.stringify(D.schedules.find(x=>x.id==id))):{id:0,enabled:true,onOn:true,onHour:7,onMinute:0,offOn:false,offHour:8,offMinute:0,days:127,temp:24,mode:1,fan:0,swing:0,useDefaults:true,acId:(D.acs[0]||{}).id,groupId:0};
+ const tg=[...D.acs.map(a=>`<option value="a${a.id}" ${!s.groupId&&s.acId==a.id?"selected":""}>${esc(a.name)}</option>`),...D.groups.map(g=>`<option value="g${g.id}" ${s.groupId==g.id?"selected":""}>👥 ${esc(g.name)}</option>`)].join("");
+ const f=document.getElementById("form");f.classList.add("open");f._s=s;
+ f.innerHTML=`<div class="name">${id?"עריכת תזמון":"תזמון חדש"}</div>
+ <div class="two"><div><label class="f">שם</label><input type="text" id="fName" value="${esc(s.name||"")}" style="width:100%"></div>
+  <div><label class="f">קבוצת תזמונים</label><input type="text" id="fGroup" value="${esc(s.sgroup||"")}" style="width:100%" placeholder="למשל: שבת"></div></div>
+ <div style="margin-top:8px"><label class="f">מזגן / קבוצה</label><select id="fTarget" style="width:100%">${tg}</select></div>
+ <div class="two"><div><label class="row"><input type="checkbox" id="fOn" ${s.onOn?"checked":""}> 🟢 הדלקה</label><input type="time" id="fOnT" value="${hm(s.onHour,s.onMinute)}"></div>
+  <div><label class="row"><input type="checkbox" id="fOff" ${s.offOn?"checked":""}> 🔴 כיבוי</label><input type="time" id="fOffT" value="${hm(s.offHour,s.offMinute)}"></div></div>
+ <label class="f" style="margin-top:8px">ימים (בלי סימון = פעם אחת)</label><div class="days" id="fDays">${DAYS.map((d,i)=>`<button type="button" class="${(s.days||0)&(1<<i)?"sel":""}" onclick="this.classList.toggle('sel')">${d}</button>`).join("")}</div>
+ <label class="row" style="margin-top:10px"><input type="checkbox" id="fDef" ${s.useDefaults?"checked":""}> ⭐ ברירת המחדל של כל מזגן</label>
+ <div class="two"><div><label class="f">טמפרטורה</label><input type="number" id="fTemp" min="16" max="30" value="${s.temp||24}" style="width:100%"></div>
+  <div><label class="f">מצב</label><select id="fMode" style="width:100%">${opts(MODES,s.mode||0,MI)}</select></div></div>
+ <div class="two"><div><label class="f">מאוורר</label><select id="fFan" style="width:100%">${opts(FANS,s.fan||0)}</select></div>
+  <div><label class="f">נדנוד</label><select id="fSwing" style="width:100%">${opts(SW,s.swing||0)}</select></div></div>
+ <div class="two" style="margin-top:12px"><button class="primary" onclick="submitSched()">שמור</button><button onclick="document.getElementById('form').classList.remove('open')">ביטול</button></div>`;
+ f.scrollIntoView({behavior:"smooth"})}
+function submitSched(){const f=document.getElementById("form"),s=f._s,v=id=>document.getElementById(id);
+ s.name=v("fName").value.trim();s.sgroup=v("fGroup").value.trim();const t=v("fTarget").value;if(t[0]=="g"){s.groupId=+t.slice(1)}else{s.groupId=0;s.acId=+t.slice(1)}
+ s.onOn=v("fOn").checked;s.offOn=v("fOff").checked;if(!s.onOn&&!s.offOn){toast("סמן הדלקה או כיבוי");return}
+ [s.onHour,s.onMinute]=v("fOnT").value.split(":").map(Number);[s.offHour,s.offMinute]=v("fOffT").value.split(":").map(Number);
+ s.days=[...document.querySelectorAll("#fDays button")].reduce((a,b,i)=>a|(b.classList.contains("sel")?1<<i:0),0);
+ s.useDefaults=v("fDef").checked;s.temp=+v("fTemp").value;s.mode=+v("fMode").value;s.fan=+v("fFan").value;s.swing=+v("fSwing").value;
+ s.enabled=true;delete s.done_on;delete s.done_off;delete s.srv_on;delete s.srv_off;
+ if(!s.id){s.id=Math.max(1000,...D.schedules.map(x=>x.id||0),...D.acs.map(a=>a.id),...D.groups.map(g=>g.id))+1;D.schedules.push(s)}else{D.schedules=D.schedules.map(x=>x.id==s.id?s:x)}
+ f.classList.remove("open");saveScheds()}
+load();setInterval(load,30000);
+</script>
+</body>
+</html>
