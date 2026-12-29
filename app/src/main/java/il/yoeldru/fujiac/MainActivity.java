@@ -141,10 +141,10 @@ public class MainActivity extends Activity {
         Ui.spacer(main, 16);
         // שני כפתורים קבועים: הדלקה וכיבוי שולחים תמיד
         LinearLayout pr = Ui.row(this);
-        powerBtn = Ui.button(this, "⏻  הדלק", Ui.ON, Color.WHITE);
+        powerBtn = Ui.button(this, "הדלק", Ui.ON, Color.WHITE);
         powerBtn.setTextSize(21);
         powerBtn.setOnClickListener(v -> setPower(true));
-        offBtn = Ui.button(this, "⏻  כבה", Ui.OFF, Color.WHITE);
+        offBtn = Ui.button(this, "כבה", Ui.OFF, Color.WHITE);
         offBtn.setTextSize(21);
         offBtn.setOnClickListener(v -> setPower(false));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0, Ui.dp(this, 66), 1f);
@@ -476,7 +476,7 @@ public class MainActivity extends Activity {
         if (f0 == null || f0.defaults == null) { saveDefaults(); return; }
         AcState d = f0.defaults;
         new AlertDialog.Builder(this).setTitle("⭐ ברירת מחדל")
-                .setItems(new String[]{"⏻ הדלק בברירת המחדל (" + d.temp + "° " + AcState.MODE_NAMES[d.mode] + ")",
+                .setItems(new String[]{"הדלק בברירת המחדל (" + d.temp + "° " + AcState.MODE_NAMES[d.mode] + ")",
                         "💾 שמור את המצב הנוכחי כברירת מחדל"}, (x, w) -> {
                     if (w == 0) applyDefaultsAndSend(); else saveDefaults();
                 }).setNegativeButton("ביטול", null).show();
@@ -677,7 +677,7 @@ public class MainActivity extends Activity {
     /** כיבוי מהיר של מזגן אחד (לחיצה ארוכה על השם שלו), בלי לעבור אליו. */
     private void quickOff(AcConfig a) {
         new AlertDialog.Builder(this).setTitle("לכבות את " + a.name + "?")
-                .setPositiveButton("⏻ כבה", (d, w) -> {
+                .setPositiveButton("כבה", (d, w) -> {
                     AcConfig fresh = store.ac(a.id);
                     if (fresh == null) return;
                     fresh.state.power = false;

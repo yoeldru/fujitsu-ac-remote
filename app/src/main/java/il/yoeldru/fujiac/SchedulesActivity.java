@@ -171,6 +171,11 @@ public class SchedulesActivity extends Activity {
         r.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
         Switch sw = new Switch(this);
         sw.setChecked(anyOn);
+        // מתג בולט על הרקע הכחול: עיגול לבן, מסילה לבנה-שקופה (2026-12-29)
+        sw.setThumbTintList(android.content.res.ColorStateList.valueOf(anyOn ? 0xFFFFFFFF : Ui.MUTED));
+        sw.setTrackTintList(android.content.res.ColorStateList.valueOf(anyOn ? 0x99FFFFFF : 0x55888888));
+        sw.setScaleX(1.25f);
+        sw.setScaleY(1.25f);
         sw.setOnCheckedChangeListener((v, on) -> {
             int n = SchedGroups.setEnabled(this, g, on);
             Toast.makeText(this, (on ? "✅ הופעלו " : "⛔ בוטלו ") + n + " תזמונים בקבוצה \"" + g + "\"", Toast.LENGTH_SHORT).show();

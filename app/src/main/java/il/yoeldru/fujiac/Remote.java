@@ -86,9 +86,23 @@ public final class Remote {
         } catch (IOException first) {
             // אולי השלט קיבל כתובת חדשה (למשל אחרי הפסקת חשמל) - מחפשים אותו לפי MAC ומעדכנים (2026-12-29)
             BroadlinkDevice moved = relocate(ac, d);
-            if (moved == null) throw first;
+            if (moved == null) throw new IOException(explainNoAnswer(ac));
             moved.sendIr(ir);
         }
+    }
+
+    /** אין תשובה: בודק אם הרשת הביתית בכלל נגישה (הנתב), כדי לתת הודעה שאפשר לפעול לפיה. */
+    static String explainNoAnswer(AcConfig ac) {
+        int dot = ac.host.lastIndexOf('.');
+        String router = dot > 0 ? ac.host.substring(0, dot + 1) + "1" : "192.168.150.1";
+        boolean homeReachable = false;
+        try (java.net.Socket sk = new java.net.Socket()) {
+            sk.connect(new java.net.InetSocketAddress(router, 80), 2000);
+            homeReachable = true;
+        } catch (Exception ignored) {}
+        if (!homeReachable)
+            return "אין חיבור לרשת הבית. מחוץ לבית: בדוק ש-Tailscale מחובר בטלפון ושהמחשב בבית דולק ומחובר ל-Tailscale.";
+        return "הרשת הביתית זמינה, אבל השלט של " + ac.name + " לא עונה – אולי הוא מנותק מהחשמל או מה-Wi-Fi (" + ac.host + ").";
     }
 
     /** מחפש את השלט לפי ה-MAC שלו בכל הרשת הביתית; אם נמצא בכתובת אחרת - שומר אותה. */
