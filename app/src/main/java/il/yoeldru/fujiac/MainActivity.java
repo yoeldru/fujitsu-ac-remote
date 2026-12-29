@@ -408,7 +408,11 @@ public class MainActivity extends Activity {
     }
 
     private Button iconBtn(String text) {
-        Button b = Ui.button(this, text, Ui.ACCENT_SOFT, Ui.ACCENT);
+        // רקע כרטיס + מסגרת + טקסט רגיל - נראה בבירור גם במצב כהה (2026-12-29)
+        Button b = Ui.button(this, text, Ui.CARD, Ui.TEXT);
+        android.graphics.drawable.GradientDrawable bg = Ui.round(Ui.CARD, Ui.dp(this, 14));
+        bg.setStroke(Ui.dp(this, 1), Ui.MUTED);
+        b.setBackground(bg);
         b.setTextSize(11.5f);
         b.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
         b.setMinHeight(0); b.setMinimumHeight(0);

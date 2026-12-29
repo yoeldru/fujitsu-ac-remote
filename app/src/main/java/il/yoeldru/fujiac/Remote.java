@@ -1,3 +1,4 @@
+// עודכן: 2026-12-29 21:15 - חיפוש אוטומטי של שלט שעבר כתובת
 // נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-05 18:03 - כפתור תצוגה · 2026-12-27 16:40 - חיבור לחשבון טורנדו (ענן) · 2026-12-27 17:50 - תיקון קריסה במזגן ענן
 // שכבת השליחה: מצב/פקודה → קוד IR דרך ה-RM4, או פקודה ישירה למזגן Wi-Fi. הכל ברקע.
 package il.yoeldru.fujiac;
@@ -80,7 +81,35 @@ public final class Remote {
     public static void sendBlocking(AcConfig ac, byte[] ir) throws IOException {
         BroadlinkDevice d = device(ac);
         if (d == null) throw new IOException("ל" + ac.name + " לא הוגדר שלט חכם - היכנס להגדרות");
-        d.sendIr(ir);
+        try {
+            d.sendIr(ir);
+        } catch (IOException first) {
+            // אולי השלט קיבל כתובת חדשה (למשל אחרי הפסקת חשמל) - מחפשים אותו לפי MAC ומעדכנים (2026-12-29)
+            BroadlinkDevice moved = relocate(ac, d);
+            if (moved == null) throw first;
+            moved.sendIr(ir);
+        }
+    }
+
+    /** מחפש את השלט לפי ה-MAC שלו בכל הרשת הביתית; אם נמצא בכתובת אחרת - שומר אותה. */
+    static synchronized BroadlinkDevice relocate(AcConfig ac, BroadlinkDevice old) {
+        try {
+            int dot = ac.host.lastIndexOf('.');
+            if (dot < 0) return null;
+            BroadlinkDevice f = BroadlinkDevice.sweep(ac.host.substring(0, dot + 1), old.macRaw, 4000);
+            if (f == null || f.host.equals(ac.host)) return null;
+            CACHE.remove(ac.host + "|" + ac.mac + "|" + ac.devtype);
+            ac.host = f.host;
+            if (appContext != null) {
+                Store st = new Store(appContext);
+                AcConfig saved = st.ac(ac.id);
+                if (saved != null) { saved.host = f.host; st.saveAc(saved); }
+            }
+            BroadlinkDevice nd = device(ac);
+            return nd;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // ---------- Wi-Fi (טורנדו / AUX) ----------

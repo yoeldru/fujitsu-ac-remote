@@ -124,6 +124,40 @@ public class BroadlinkDevice {
         return found;
     }
 
+    /**
+     * חיפוש שלט לפי MAC בכל הכתובות של הרשת (prefix = "192.168.150.") בשליחה ישירה לכל כתובת.
+     * עובד גם מחוץ לבית דרך הגשר (Tailscale), שלא מעביר שידור כללי. (2026-12-29)
+     */
+    public static BroadlinkDevice sweep(String prefix, byte[] mac, int timeoutMs) throws IOException {
+        try (DatagramSocket sock = new DatagramSocket()) {
+            sock.setSoTimeout(300);
+            byte[] hello = helloPacket();
+            long end = System.currentTimeMillis() + timeoutMs;
+            int round = 0;
+            while (System.currentTimeMillis() < end) {
+                if (round++ < 2) {
+                    for (int i = 1; i < 255; i++) {
+                        try { sock.send(new DatagramPacket(hello, hello.length, InetAddress.getByName(prefix + i), PORT)); }
+                        catch (IOException ignored) {}
+                    }
+                }
+                long roundEnd = Math.min(end, System.currentTimeMillis() + 1500);
+                while (System.currentTimeMillis() < roundEnd) {
+                    byte[] buf = new byte[1024];
+                    DatagramPacket dp = new DatagramPacket(buf, buf.length);
+                    try { sock.receive(dp); } catch (SocketTimeoutException e) { continue; }
+                    byte[] r = Arrays.copyOf(buf, dp.getLength());
+                    if (r.length < 0x40) continue;
+                    byte[] m = Arrays.copyOfRange(r, 0x3A, 0x40);
+                    if (!Arrays.equals(m, mac)) continue;
+                    int devtype = (r[0x34] & 0xFF) | ((r[0x35] & 0xFF) << 8);
+                    return new BroadlinkDevice(dp.getAddress().getHostAddress(), m, devtype);
+                }
+            }
+        }
+        return null;
+    }
+
     // ---------- הגדרה ראשונית (מצב AP, אחרי ריסט) ----------
 
     public static final int SEC_NONE = 0, SEC_WEP = 1, SEC_WPA1 = 2, SEC_WPA2 = 3, SEC_WPA12 = 4;
