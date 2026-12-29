@@ -39,7 +39,8 @@ public class MainActivity extends Activity {
     private Button gear, pickerBtn;
     private TextView modeVal, fanVal, swingVal, moreArrow;
     private TextView updateText;
-    private TextView tempView, statusView, offHint;
+    private TextView tempView, statusView, offHint, homeStatus;
+    private HomeStatus.Result lastHome;
     private Button powerBtn, offBtn;
     private final Handler h = new Handler(Looper.getMainLooper());
     private boolean pending = false;
@@ -67,6 +68,7 @@ public class MainActivity extends Activity {
         refresh();
         readLive();
         readOthers();
+        checkHome();
         h.removeCallbacks(liveTick);
         h.postDelayed(liveTick, 60_000);
         UpdateUi.quietCheck(info -> {
@@ -97,6 +99,17 @@ public class MainActivity extends Activity {
         ilp2.setMarginStart(Ui.dp(this, 6));
         head.addView(gear, ilp2);
         col.addView(head);
+        // מצב מחשב הבית (Tailscale) - לחיצה: בדיקה מחדש / פתיחת Tailscale (2026-12-29)
+        homeStatus = Ui.text(this, "🖥️ בודק את מחשב הבית…", 12.5f, Ui.MUTED, false);
+        homeStatus.setPadding(Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4), 0);
+        homeStatus.setOnClickListener(v -> {
+            if (lastHome != null && !lastHome.phoneVpn && !lastHome.pcOnline) {
+                android.content.Intent i = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
+                if (i != null) { startActivity(i); return; }
+            }
+            checkHome();
+        });
+        col.addView(homeStatus, new LinearLayout.LayoutParams(-1, -2));
         Ui.spacer(col, 10);
 
         // כרטיס עדכון (מוצג רק כשיש גרסה חדשה)
@@ -594,11 +607,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void checkHome() {
+        HomeStatus.check(this, r -> {
+            if (isFinishing()) return;
+            lastHome = r;
+            homeStatus.setText(r.text);
+            homeStatus.setTextColor(r.level == 2 ? Ui.ON : r.level == 1 ? 0xFFD9772B : Ui.OFF);
+        });
+    }
+
     /** רענון החיווי כל דקה כל עוד המסך פתוח. */
     private final Runnable liveTick = new Runnable() {
         @Override public void run() {
             if (isFinishing()) return;
-            if (!pending) { readLive(); readOthers(); }
+            if (!pending) { readLive(); readOthers(); checkHome(); }
             h.postDelayed(this, 60_000);
         }
     };
