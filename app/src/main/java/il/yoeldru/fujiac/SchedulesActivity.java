@@ -1,4 +1,4 @@
-// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-29 21:50 - צבעים חמים, מתגים ירוקים, יעד לטיימר · 2026-12-27 22:20 - מסך נקי ומרווח · 2026-12-26 18:40 - כיווץ קבוצות + הזזת תזמונים למעלה/למטה
+// נכתב: 2026-11-05 07:54 (שעון ישראל) · עודכן: 2026-12-30 17:35 - טיימר בזמן חופשי · 2026-12-29 21:50 - צבעים חמים, מתגים ירוקים, יעד לטיימר · 2026-12-27 22:20 - מסך נקי ומרווח · 2026-12-26 18:40 - כיווץ קבוצות + הזזת תזמונים למעלה/למטה
 // מסך תזמונים: הדלקה/כיבוי בשעה קבועה בימים נבחרים, קבוצות תזמונים, תזכורת שבת/חג וטיימר כיבוי מהיר.
 package il.yoeldru.fujiac;
 
@@ -67,6 +67,16 @@ public class SchedulesActivity extends Activity {
             Ui.addWeighted(tr, btn, 3);
         }
         timer.addView(tr);
+        // זמן חופשי: בעוד X שעות ודקות, או בשעה מסוימת (2026-12-30)
+        Ui.spacer(timer, 6);
+        LinearLayout tr2 = Ui.row(this);
+        Button inBtn = wsoft("⏳ בעוד… (בחר זמן)");
+        inBtn.setOnClickListener(v -> pickDuration());
+        Button atBtn = wsoft("🕐 בשעה…");
+        atBtn.setOnClickListener(v -> pickClock());
+        Ui.addWeighted(tr2, inBtn, 3);
+        Ui.addWeighted(tr2, atBtn, 3);
+        timer.addView(tr2);
         col.addView(timer);
 
         holyCard = wcard();
@@ -132,6 +142,46 @@ public class SchedulesActivity extends Activity {
                     updateTimerTarget();
                     Ui.fitTwoLines(timerTargetBtn);
                 }).show();
+    }
+
+    /** בחירת משך חופשי: שעות + דקות. */
+    private void pickDuration() {
+        LinearLayout box = Ui.row(this);
+        box.setGravity(android.view.Gravity.CENTER);
+        android.widget.NumberPicker hp = new android.widget.NumberPicker(this);
+        hp.setMinValue(0); hp.setMaxValue(23); hp.setValue(1);
+        android.widget.NumberPicker mp = new android.widget.NumberPicker(this);
+        String[] mv = new String[12];
+        for (int i = 0; i < 12; i++) mv[i] = String.valueOf(i * 5);
+        mp.setMinValue(0); mp.setMaxValue(11); mp.setDisplayedValues(mv); mp.setValue(0);
+        LinearLayout hcol = new LinearLayout(this); hcol.setOrientation(LinearLayout.VERTICAL);
+        hcol.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        hcol.addView(Ui.text(this, "שעות", 14, Ui.MUTED, true)); hcol.addView(hp);
+        LinearLayout mcol = new LinearLayout(this); mcol.setOrientation(LinearLayout.VERTICAL);
+        mcol.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        mcol.addView(Ui.text(this, "דקות", 14, Ui.MUTED, true)); mcol.addView(mp);
+        box.addView(hcol, new LinearLayout.LayoutParams(0, -2, 1f));
+        box.addView(mcol, new LinearLayout.LayoutParams(0, -2, 1f));
+        new AlertDialog.Builder(this).setTitle("⏳ לכבות את " + timerTargetName() + " בעוד…").setView(box)
+                .setPositiveButton("הפעל טיימר", (d, w) -> {
+                    int total = hp.getValue() * 60 + mp.getValue() * 5;
+                    if (total <= 0) { Toast.makeText(this, "בחר זמן גדול מאפס", Toast.LENGTH_SHORT).show(); return; }
+                    offTimer(total);
+                }).setNegativeButton("ביטול", null).show();
+    }
+
+    /** בחירת שעה מדויקת לכיבוי (היום, או מחר אם השעה כבר עברה). */
+    private void pickClock() {
+        Calendar now = Calendar.getInstance();
+        android.app.TimePickerDialog tp = new android.app.TimePickerDialog(this, (v, h, m) -> {
+            Calendar t = Calendar.getInstance();
+            t.set(Calendar.HOUR_OF_DAY, h); t.set(Calendar.MINUTE, m); t.set(Calendar.SECOND, 0);
+            if (!t.after(Calendar.getInstance())) t.add(Calendar.DAY_OF_MONTH, 1);
+            int mins = (int) Math.max(1, Math.round((t.getTimeInMillis() - System.currentTimeMillis()) / 60000.0));
+            offTimer(mins);
+        }, (now.get(Calendar.HOUR_OF_DAY) + 1) % 24, 0, true);
+        tp.setTitle("🕐 לכבות את " + timerTargetName() + " בשעה…");
+        tp.show();
     }
 
     private void offTimer(int minutes) {
